@@ -6,6 +6,14 @@ import {
   X,
 } from 'lucide-react';
 import { getApiError, getBook, getBooks, getGenres } from './services/api.js';
+import Navbar from './components/Navbar.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import { ReadingListProvider, useReadingList } from './context/ReadingListContext.jsx';
+import ReadingListPage from './pages/ReadingListPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import SpaceBookingPage from './pages/SpaceBookingPage.jsx';
+import BorrowPage from './pages/BorrowPage.jsx';
 
 const LIMIT = 12;
 const palettes = [
@@ -17,13 +25,6 @@ function coverStyle(book) {
   const [background, foreground] = palettes[index];
   return { '--cover-bg': background, '--cover-ink': foreground };
 }
-function Header() {
-  return <header className="site-header">
-    <Link to="/" className="brand" aria-label="Open Shelf home"><span className="brand-mark"><BookOpen size={21} /></span><span>open<span className="brand-light">shelf</span></span></Link>
-    <nav className="header-nav" aria-label="Main navigation"><Link to="/#catalog">Discover</Link><Link to="/#about">About</Link></nav>
-    <Link className="header-action" to="/#catalog">Explore collection <ArrowRight size={15} /></Link>
-  </header>;
-}
 function Footer() {
   return <footer className="footer" id="about"><div className="footer-brand"><BookOpen size={18} /> open<span>shelf</span></div><p>A little more room for a good story.</p><span>Library catalog</span></footer>;
 }
@@ -31,16 +32,21 @@ function SearchBox({ value, onChange, inputRef }) {
   return <div className="search-box"><Search size={19} /><input ref={inputRef} value={value} onChange={(event) => onChange(event.target.value)} placeholder="Search by title or author..." aria-label="Search books by title or author" maxLength={100} /><kbd aria-hidden="true">⌘ K</kbd>{value && <button type="button" onClick={() => onChange('')} aria-label="Clear search"><X size={16} /></button>}</div>;
 }
 function BookCard({ book, index }) {
-  return <Link className="book-card" to={'/books/' + book.id} style={{ '--card-index': index }}>
-    <div className="book-art" style={coverStyle(book)} aria-hidden="true">
-      <div className="art-top"><span>OPEN SHELF</span><span>№ {String(index + 1).padStart(2, '0')}</span></div>
-      <div className="art-title">{book.title}</div>
-      <div className="art-author">{book.author}</div>
-      <div className="art-bottom"><span>{book.genre?.name || 'COLLECTION'}</span><BookOpen size={17} /></div>
-    </div>
-    <div className="book-info"><div><span className="book-genre">{book.genre?.name || 'Uncategorized'}</span><h3>{book.title}</h3><p>{book.author}</p></div><span className="card-arrow"><ArrowUpRightIcon /></span></div>
-    <div className="availability"><span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} />{book.availableCopies > 0 ? book.availableCopies + ' available' : 'Currently unavailable'}</div>
-  </Link>;
+  const { books, addBook, removeBook } = useReadingList();
+  const saved = books.some((item) => item.id === book.id);
+  return <article className="book-card-wrap">
+    <Link className="book-card" to={'/books/' + book.id} style={{ '--card-index': index }}>
+      <div className="book-art" style={coverStyle(book)} aria-hidden="true">
+        <div className="art-top"><span>OPEN SHELF</span><span>№ {String(index + 1).padStart(2, '0')}</span></div>
+        <div className="art-title">{book.title}</div>
+        <div className="art-author">{book.author}</div>
+        <div className="art-bottom"><span>{book.genre?.name || 'COLLECTION'}</span><BookOpen size={17} /></div>
+      </div>
+      <div className="book-info"><div><span className="book-genre">{book.genre?.name || 'Uncategorized'}</span><h3>{book.title}</h3><p>{book.author}</p></div><span className="card-arrow"><ArrowUpRightIcon /></span></div>
+      <div className="availability"><span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} />{book.availableCopies > 0 ? book.availableCopies + ' available' : 'Currently unavailable'}</div>
+    </Link>
+    <button className="save-book-button" type="button" aria-pressed={saved} onClick={() => saved ? removeBook(book.id) : addBook(book)}>{saved ? 'Saved to reading list' : 'Add to reading list'}</button>
+  </article>;
 }
 function ArrowUpRightIcon() { return <ArrowRight size={16} />; }
 function SkeletonGrid() {
@@ -122,7 +128,7 @@ function HomePage() {
     return Array.from({ length: Math.min(5, total) }, (_, index) => start + index);
   }, [meta.totalPages, pageFromUrl]);
 
-  return <><Header /><main>
+  return <><Navbar /><main>
     <section className="hero">
       <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-line" /> THE JOY OF GETTING LOST IN A BOOK</div><h1>Find your next<br /><em>great read.</em></h1><p className="hero-description">A world of stories, ideas, and discoveries — all waiting on the shelf. Find the one that speaks to you.</p><a className="hero-link" href="#catalog">Browse the collection <ArrowRight size={16} /></a></div>
       <div className="hero-visual" aria-hidden="true"><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><div className="hero-book book-back"><span>THE ART OF<br />SLOW LIVING</span><small>VOL. 02</small></div><div className="hero-book book-mid"><span>WILD<br />PLACES</span><small>FIELD NOTES</small></div><div className="hero-book book-front"><span>THE<br /><i>QUIET</i><br />HOURS</span><small>A COLLECTION OF STORIES</small></div><div className="hero-stamp"><Sparkles size={17} /><span>TURN THE<br />PAGE</span></div><span className="visual-caption">A good book changes everything.</span></div>
@@ -141,6 +147,7 @@ function HomePage() {
 }
 function BookDetailPage() {
   const { id } = useParams();
+  const { books, addBook, removeBook } = useReadingList();
   const [book, setBook] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setError('');
@@ -149,8 +156,8 @@ function BookDetailPage() {
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [id]);
-  return <><Header /><main className="detail-page"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to collection</Link>
-    {loading ? <div className="detail-loading"><div className="skeleton-cover" /><div><div className="skeleton-line" /><div className="skeleton-line short" /></div></div> : error ? <Notice title="We couldn't open this book" message={error} action={<Link className="text-button" to="/">Return to the catalog <ArrowRight size={14} /></Link>} /> : book ? <div className="detail-layout"><div className="detail-art-wrap"><div className="detail-art" style={coverStyle(book)}><span className="detail-art-brand">OPEN SHELF · LIBRARY EDITION</span><div className="detail-art-title">{book.title}</div><span className="detail-art-author">{book.author}</span><div className="detail-art-footer"><BookOpen size={22} /><span>READ · DISCOVER · REPEAT</span></div></div><span className="art-note">A story waiting to be opened.</span></div><article className="detail-content"><div className="eyebrow"><span className="eyebrow-line" /> BOOK DETAILS</div><span className="detail-genre">{book.genre?.name || 'Library collection'}</span><h1>{book.title}</h1><p className="detail-author">by {book.author}</p><div className="detail-divider" /><p className="detail-intro">Every book holds a world of its own. Discover this title in our library collection and find a little time for a new perspective.</p><dl className="book-facts"><div><dt>ISBN</dt><dd>{book.isbn}</dd></div><div><dt>GENRE</dt><dd>{book.genre?.name || '—'}</dd></div><div><dt>TOTAL COPIES</dt><dd>{book.totalCopies}</dd></div><div><dt>AVAILABLE</dt><dd>{book.availableCopies} of {book.totalCopies}</dd></div></dl><div className="availability-panel"><span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} /><div><strong>{book.availableCopies > 0 ? 'Available in the library' : 'Not currently available'}</strong><p>{book.availableCopies > 0 ? 'This title is currently on the shelf.' : 'Check back soon for availability.'}</p></div></div><Link to="/" className="primary-button">Explore more books <ArrowRight size={16} /></Link></article></div> : null}
+  return <><Navbar /><main className="detail-page"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to collection</Link>
+    {loading ? <div className="detail-loading"><div className="skeleton-cover" /><div><div className="skeleton-line" /><div className="skeleton-line short" /></div></div> : error ? <Notice title="We couldn't open this book" message={error} action={<Link className="text-button" to="/">Return to the catalog <ArrowRight size={14} /></Link>} /> : book ? <div className="detail-layout"><div className="detail-art-wrap"><div className="detail-art" style={coverStyle(book)}><span className="detail-art-brand">OPEN SHELF · LIBRARY EDITION</span><div className="detail-art-title">{book.title}</div><span className="detail-art-author">{book.author}</span><div className="detail-art-footer"><BookOpen size={22} /><span>READ · DISCOVER · REPEAT</span></div></div><span className="art-note">A story waiting to be opened.</span></div><article className="detail-content"><div className="eyebrow"><span className="eyebrow-line" /> BOOK DETAILS</div><span className="detail-genre">{book.genre?.name || 'Library collection'}</span><h1>{book.title}</h1><p className="detail-author">by {book.author}</p><div className="detail-divider" /><p className="detail-intro">Every book holds a world of its own. Discover this title in our library collection and find a little time for a new perspective.</p><dl className="book-facts"><div><dt>ISBN</dt><dd>{book.isbn}</dd></div><div><dt>GENRE</dt><dd>{book.genre?.name || '—'}</dd></div><div><dt>TOTAL COPIES</dt><dd>{book.totalCopies}</dd></div><div><dt>AVAILABLE</dt><dd>{book.availableCopies} of {book.totalCopies}</dd></div></dl><div className="availability-panel"><span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} /><div><strong>{book.availableCopies > 0 ? 'Available in the library' : 'Not currently available'}</strong><p>{book.availableCopies > 0 ? 'This title is currently on the shelf.' : 'Check back soon for availability.'}</p></div></div><div className="detail-actions"><button className="primary-button" type="button" onClick={() => books.some((item) => item.id === book.id) ? removeBook(book.id) : addBook(book)}>{books.some((item) => item.id === book.id) ? "Remove from reading list" : "Add to reading list"} <BookOpen size={15} /></button><Link to={"/borrow/" + book.id} className="outline-button">Borrow this book</Link><Link to="/" className="text-button">Explore more books <ArrowRight size={14} /></Link></div></article></div> : null}
   </main><Footer /></>;
 }
 function HashScroll() {
@@ -174,5 +181,14 @@ function HashScroll() {
 }
 
 export default function App() {
-  return <><HashScroll /><Routes><Route path="/" element={<HomePage />} /><Route path="/books/:id" element={<BookDetailPage />} /><Route path="*" element={<><Header /><main className="not-found"><Compass size={35} /><h1>That page is <em>off the map.</em></h1><Link className="primary-button" to="/">Back to the library <ArrowRight size={16} /></Link></main><Footer /></>} /></Routes></>;
+  return <ReadingListProvider><HashScroll /><Routes>
+    <Route path="/" element={<HomePage />} />
+    <Route path="/books/:id" element={<BookDetailPage />} />
+    <Route path="/reading-list" element={<><Navbar /><ReadingListPage /><Footer /></>} />
+    <Route path="/login" element={<><Navbar /><LoginPage /><Footer /></>} />
+    <Route path="/register" element={<><Navbar /><RegisterPage /><Footer /></>} />
+    <Route path="/spaces/book" element={<ProtectedRoute><Navbar /><SpaceBookingPage /><Footer /></ProtectedRoute>} />
+    <Route path="/borrow/:id" element={<ProtectedRoute><Navbar /><BorrowPage /><Footer /></ProtectedRoute>} />
+    <Route path="*" element={<><Navbar /><main className="not-found"><Compass size={35} /><h1>That page is <em>off the map.</em></h1><Link className="primary-button" to="/">Back to the library <ArrowRight size={16} /></Link></main><Footer /></>} />
+  </Routes></ReadingListProvider>;
 }

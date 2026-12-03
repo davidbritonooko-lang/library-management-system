@@ -28,3 +28,16 @@ npm run preview
 - `GET /genres` — genre filters.
 
 The catalog consumes the API's `{ data, meta }` pagination response. Search matches title and author as implemented by the API. Book covers and descriptions are not part of the current database schema, so the interface uses generated typographic cover artwork and does not fabricate book metadata.
+
+## Account and reading-list features
+
+- POST /auth/register accepts name, email, and password.
+- POST /auth/login accepts email and password.
+- Both endpoints return access_token and a user object. The client stores the token and attaches it as a bearer token to API requests.
+- Reading-list actions are available from catalog cards and book details. Guest lists persist in browser storage and are merged into a user-specific browser list after login.
+- User-specific reading lists currently remain in the browser; the API does not expose a server-side reading-list endpoint, so they do not synchronize across devices.
+- /spaces/book and /borrow/:id are protected client routes. The current API has no space inventory, booking, or borrowing endpoints. The space form therefore validates its fields only and does not create a reservation; the borrowing route explains that submission is unavailable.
+
+## Client tests
+
+Run npm test and npm run build from the client directory.
