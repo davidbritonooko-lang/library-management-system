@@ -274,7 +274,7 @@ Book create/update/delete routes run `JwtAuthGuard` before `RolesGuard`. The JWT
 
 ### Postman
 
-Import `docs/postman_collection.json` into Postman. The collection includes all 12 implemented endpoints. Set the collection's `baseUrl`, `genreId`, and `bookId` variables as needed. Log in with the seeded librarian account to populate the `token` variable before running Book create/update/delete requests.
+Import `docs/postman_collection.json` into Postman. The collection includes the authentication, catalog, and borrowing endpoints. Set the collection's `baseUrl`, `genreId`, and `bookId` variables as needed. Log in with the seeded librarian account to populate the `token` variable before running Book create/update/delete requests.
 
 ## Borrowing and loan management
 
