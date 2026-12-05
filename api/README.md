@@ -134,11 +134,12 @@ This project uses PostgreSQL with Prisma ORM to manage library data.
 
 ### Database Models
 
-The database currently contains three main models:
+The database currently contains four main models:
 
 - **User:** Stores user information, including name, email and role.
 - **Genre:** Stores book categories, including a unique name and slug.
 - **Book:** Stores book details, including title, author, ISBN, copy quantities and genre relationship.
+- **Loan:** Records each checkout, its due date, and its return timestamp; each loan belongs to one user and one book.
 
 ### Schema Decisions
 
@@ -274,4 +275,25 @@ Book create/update/delete routes run `JwtAuthGuard` before `RolesGuard`. The JWT
 
 ### Postman
 
-Import `docs/postman_collection.json` into Postman. The collection includes all 12 implemented endpoints. Set the collection's `baseUrl`, `genreId`, and `bookId` variables as needed. Log in with the seeded librarian account to populate the `token` variable before running Book create/update/delete requests.
+Import `docs/postman_collection.json` into Postman. The collection includes the authentication, catalog, and borrowing endpoints. Set the collection's `baseUrl`, `genreId`, and `bookId` variables as needed. Log in with the seeded librarian account to populate the `token` variable before running Book create/update/delete requests.
+
+## Borrowing and loan management
+
+Borrowing is available to authenticated PATRON and LIBRARIAN accounts. The API enforces a maximum of **2 active loans per member** and a **20-day loan period**. A loan remains active until it is explicitly returned; an overdue but unreturned loan still counts toward the member's active-loan limit.
+
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/borrow` | Authenticated | Borrow one available book copy. Body: `{ "bookId": "<book-uuid>" }`. |
+| GET | `/borrow/me` | Authenticated | List the signed-in member's loan history. |
+| PATCH | `/borrow/:id/return` | Loan owner | Return an active loan and restore one available copy. |
+
+The borrow operation runs in a serializable database transaction. It checks the member's active-loan count, atomically decrements available inventory, and creates the loan with a due date 20 days after checkout. The API rejects unavailable books and requests that exceed the member limit. Loan ownership is checked server-side when returning a book.
+
+Apply the new migration before deploying the API:
+
+```bash
+npx prisma migrate deploy
+npx prisma generate
+npm run build
+npm test
+```
