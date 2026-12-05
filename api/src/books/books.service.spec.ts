@@ -5,7 +5,7 @@ import { FindBooksQueryDto } from './dto/find-books-query.dto.js';
 describe('BooksService', () => {
   const prisma = {
     genre: { findUnique: vi.fn() },
-    book: { findMany: vi.fn(), count: vi.fn() },
+    book: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
     $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
   };
   let service: BooksService;
@@ -66,6 +66,14 @@ describe('BooksService', () => {
       page: 1,
       limit: 10,
       totalPages: 0,
+    });
+  });
+  it('prevents deleting books that have loan history', async () => {
+    prisma.book.findUnique.mockResolvedValue({ id: 'book-1' });
+    prisma.book.delete.mockRejectedValue({ code: 'P2003' });
+
+    await expect(service.remove('book-1')).rejects.toMatchObject({
+      status: 409,
     });
   });
 });
