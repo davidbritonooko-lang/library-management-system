@@ -134,11 +134,12 @@ This project uses PostgreSQL with Prisma ORM to manage library data.
 
 ### Database Models
 
-The database currently contains three main models:
+The database currently contains four main models:
 
 - **User:** Stores user information, including name, email and role.
 - **Genre:** Stores book categories, including a unique name and slug.
 - **Book:** Stores book details, including title, author, ISBN, copy quantities and genre relationship.
+- **Loan:** Records each checkout, its due date, and its return timestamp; each loan belongs to one user and one book.
 
 ### Schema Decisions
 
