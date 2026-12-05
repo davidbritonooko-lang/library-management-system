@@ -34,6 +34,21 @@ export async function getGenres(signal) {
   return response.data;
 }
 
+export async function createBorrow(bookId) {
+  const response = await api.post('/borrow', { bookId });
+  return response.data;
+}
+
+export async function getMyLoans(signal) {
+  const response = await api.get('/borrow/me', { signal });
+  return response.data;
+}
+
+export async function returnBorrowedBook(loanId) {
+  const response = await api.patch('/borrow/' + encodeURIComponent(loanId) + '/return');
+  return response.data;
+}
+
 export function getApiError(error) {
   if (axios.isCancel(error) || error?.code === 'ERR_CANCELED') return '';
   if (error?.code === 'ECONNABORTED' || error?.code === 'ERR_NETWORK') {
