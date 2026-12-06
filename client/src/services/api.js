@@ -6,6 +6,16 @@ const api = axios.create({
   headers: { Accept: 'application/json' },
 });
 
+api.interceptors.request.use((config) => {
+  try {
+    const token = localStorage.getItem('auth_token');
+    if (token) config.headers.Authorization = 'Bearer ' + token;
+  } catch {
+    // Public catalog requests still work when browser storage is unavailable.
+  }
+  return config;
+});
+
 export async function getBooks({ search = '', genreId = '', page = 1, limit = 12, signal } = {}) {
   const response = await api.get('/books', {
     params: { search: search || undefined, genreId: genreId || undefined, page, limit },
@@ -21,6 +31,21 @@ export async function getBook(id, signal) {
 
 export async function getGenres(signal) {
   const response = await api.get('/genres', { signal });
+  return response.data;
+}
+
+export async function createBorrow(bookId) {
+  const response = await api.post('/borrow', { bookId });
+  return response.data;
+}
+
+export async function getMyLoans(signal) {
+  const response = await api.get('/borrow/me', { signal });
+  return response.data;
+}
+
+export async function returnBorrowedBook(loanId) {
+  const response = await api.patch('/borrow/' + encodeURIComponent(loanId) + '/return');
   return response.data;
 }
 

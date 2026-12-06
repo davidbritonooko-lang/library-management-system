@@ -18,6 +18,7 @@ model User {
   email        String @unique
   passwordHash String
   role         Role   @default(PATRON)
+  loans        Loan[]
 }
 
 model Genre {
@@ -36,4 +37,20 @@ model Book {
   availableCopies Int
   genreId         String
   genre           Genre  @relation(fields: [genreId], references: [id])
+  loans           Loan[]
+}
+
+model Loan {
+  id         String    @id @default(uuid())
+  userId     String
+  bookId     String
+  borrowedAt DateTime  @default(now())
+  dueAt      DateTime
+  returnedAt DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  book       Book      @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@index([userId, returnedAt])
+  @@index([bookId, returnedAt])
+  @@index([dueAt])
 }

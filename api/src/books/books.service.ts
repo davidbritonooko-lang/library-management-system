@@ -142,6 +142,15 @@ export class BooksService {
 
   async remove(id: string) {
     await this.findOne(id);
-    return this.prisma.book.delete({ where: { id } });
+    try {
+      return await this.prisma.book.delete({ where: { id } });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2003')) {
+        throw new ConflictException(
+          'A book with borrowing history cannot be deleted',
+        );
+      }
+      throw error;
+    }
   }
 }
