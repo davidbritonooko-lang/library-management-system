@@ -18,9 +18,9 @@ describe('BorrowRequestsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new BorrowRequestsService(prisma as unknown as PrismaService);
-    prisma.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author' });
-    prisma.borrowRequest.findFirst.mockResolvedValue(null);
-    prisma.borrowRequest.create.mockResolvedValue({ id: 'request-1', bookTitle: 'Snapshot title', bookAuthor: 'Snapshot author' });
+    tx.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author' });
+    tx.borrowRequest.findFirst.mockResolvedValue(null);
+    tx.borrowRequest.create.mockResolvedValue({ id: 'request-1', bookTitle: 'Snapshot title', bookAuthor: 'Snapshot author' });
     prisma.$transaction.mockImplementation(
       (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
     );
