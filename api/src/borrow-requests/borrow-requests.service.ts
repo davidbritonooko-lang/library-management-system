@@ -149,14 +149,24 @@ export class BorrowRequestsService {
   }
 
   async cancelMine(userId: string, id: string) {
-    const request = await this.prisma.borrowRequest.findUnique({ where: { id } });
-    if (!request || request.userId !== userId) throw new NotFoundException('Borrow request was not found');
-    if (request.status !== BorrowStatus.REQUESTED && request.status !== BorrowStatus.APPROVED) {
-      throw new ConflictException('This borrow request can no longer be cancelled');
-    }
-    return this.prisma.borrowRequest.update({
-      where: { id },
+    const changed = await this.prisma.borrowRequest.updateMany({
+      where: {
+        id,
+        userId,
+        status: { in: [BorrowStatus.REQUESTED, BorrowStatus.APPROVED] },
+      },
       data: { status: BorrowStatus.CANCELLED },
     });
+    if (changed.count !== 1) {
+      const request = await this.prisma.borrowRequest.findUnique({
+        where: { id },
+        select: { userId: true },
+      });
+      if (!request || request.userId !== userId) {
+        throw new NotFoundException('Borrow request was not found');
+      }
+      throw new ConflictException('This borrow request can no longer be cancelled');
+    }
+    return this.prisma.borrowRequest.findUnique({ where: { id } });
   }
 }
