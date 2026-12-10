@@ -20,30 +20,34 @@ export class BorrowRequestsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, bookId: string) {
-    const book = await this.prisma.book.findUnique({
-      where: { id: bookId },
-      select: { id: true, title: true, author: true },
-    });
-    if (!book) throw new NotFoundException('Book was not found');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const book = await tx.book.findUnique({
+          where: { id: bookId },
+          select: { id: true, title: true, author: true },
+        });
+        if (!book) throw new NotFoundException('Book was not found');
 
-    const existing = await this.prisma.borrowRequest.findFirst({
-      where: {
-        userId,
-        bookId,
-        status: { in: [BorrowStatus.REQUESTED, BorrowStatus.APPROVED, BorrowStatus.BORROWED, BorrowStatus.OVERDUE] },
-      },
-      select: { id: true },
-    });
-    if (existing) throw new ConflictException('You already have an active request for this book');
+        const existing = await tx.borrowRequest.findFirst({
+          where: {
+            userId,
+            bookId,
+            status: { in: [BorrowStatus.REQUESTED, BorrowStatus.APPROVED, BorrowStatus.BORROWED, BorrowStatus.OVERDUE] },
+          },
+          select: { id: true },
+        });
+        if (existing) throw new ConflictException('You already have an active request for this book');
 
-    return this.prisma.borrowRequest.create({
-      data: {
-        userId,
-        bookId,
-        bookTitle: book.title,
-        bookAuthor: book.author,
-      },
-    });
+        return tx.borrowRequest.create({
+          data: { userId, bookId, bookTitle: book.title, bookAuthor: book.author },
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2034')) {
+        throw new ConflictException('A request for this book was submitted concurrently; refresh and try again');
+      }
+      throw error;
+    }
   }
 
   findMine(userId: string) {
