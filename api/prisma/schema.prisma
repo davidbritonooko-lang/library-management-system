@@ -12,13 +12,30 @@ enum Role {
   LIBRARIAN
 }
 
+enum BorrowStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  BORROWED
+  RETURNED
+  OVERDUE
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
 model User {
-  id           String @id @default(uuid())
-  name         String
-  email        String @unique
-  passwordHash String
-  role         Role   @default(PATRON)
-  loans        Loan[]
+  id            String          @id @default(uuid())
+  name          String
+  email         String          @unique
+  passwordHash  String
+  role          Role            @default(PATRON)
+  loans         Loan[]
+  borrowRequests BorrowRequest[]
+  bookings      Booking[]
 }
 
 model Genre {
@@ -29,28 +46,78 @@ model Genre {
 }
 
 model Book {
-  id              String @id @default(uuid())
+  id              String          @id @default(uuid())
   title           String
   author          String
-  isbn            String @unique
+  isbn            String          @unique
   totalCopies     Int
   availableCopies Int
   genreId         String
-  genre           Genre  @relation(fields: [genreId], references: [id])
+  genre           Genre           @relation(fields: [genreId], references: [id])
   loans           Loan[]
+  borrowRequests  BorrowRequest[]
 }
 
 model Loan {
-  id         String    @id @default(uuid())
-  userId     String
-  bookId     String
-  borrowedAt DateTime  @default(now())
-  dueAt      DateTime
-  returnedAt DateTime?
-  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  book       Book      @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  id              String         @id @default(uuid())
+  userId          String
+  bookId          String
+  borrowRequestId String?        @unique
+  borrowedAt      DateTime       @default(now())
+  dueAt           DateTime
+  returnedAt      DateTime?
+  user            User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  book            Book           @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  borrowRequest   BorrowRequest? @relation(fields: [borrowRequestId], references: [id], onDelete: SetNull)
 
   @@index([userId, returnedAt])
   @@index([bookId, returnedAt])
   @@index([dueAt])
+}
+
+model BorrowRequest {
+  id          String       @id @default(uuid())
+  userId      String
+  bookId      String
+  bookTitle   String
+  bookAuthor  String
+  status      BorrowStatus @default(REQUESTED)
+  requestDate DateTime     @default(now())
+  dueDate     DateTime?
+  returnDate  DateTime?
+  fineAmount  Float        @default(0)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  book        Book         @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  loan        Loan?
+
+  @@index([userId, status])
+  @@index([bookId, status])
+  @@index([requestDate])
+}
+
+model Space {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  capacity    Int
+  isAvailable Boolean   @default(true)
+  bookings    Booking[]
+
+  @@index([isAvailable])
+}
+
+model Booking {
+  id        String        @id @default(uuid())
+  userId    String
+  spaceId   String
+  date      DateTime      @db.Date
+  startTime DateTime      @db.Time(0)
+  endTime   DateTime      @db.Time(0)
+  status    BookingStatus @default(CONFIRMED)
+  createdAt DateTime      @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  space     Space         @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+
+  @@index([spaceId, date, status])
+  @@index([userId, date])
 }
