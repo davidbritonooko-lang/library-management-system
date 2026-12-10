@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CalendarDays } from 'lucide-react';
-import { createBorrow, getApiError, getBook } from '../services/api.js';
+import { createBorrowRequest, getApiError, getBook } from '../services/api.js';
 
 function formatDate(value) {
   return new Intl.DateTimeFormat(undefined, {
@@ -17,7 +17,7 @@ export default function BorrowPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [loan, setLoan] = useState(null);
+  const [borrowRequest, setBorrowRequest] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -40,11 +40,8 @@ export default function BorrowPage() {
     setSubmitting(true);
     setError('');
     try {
-      const result = await createBorrow(id);
-      setLoan(result);
-      setBook((current) => current
-        ? { ...current, availableCopies: Math.max(0, current.availableCopies - 1) }
-        : current);
+      const result = await createBorrowRequest(id);
+      setBorrowRequest(result);
     } catch (requestError) {
       setError(getApiError(requestError));
     } finally {
@@ -67,10 +64,10 @@ export default function BorrowPage() {
           <p className="form-error" role="alert">{error}</p>
         ) : loan ? (
           <div className="form-notice" role="status">
-            <strong>Borrowing confirmed.</strong>
-            <p>{book?.title} is now checked out to your account.</p>
-            <p>Return by {formatDate(loan.dueAt)} (20-day loan).</p>
-            <Link className="text-button" to={'/books/' + id}>Back to book details</Link>
+            <strong>Borrow request submitted.</strong>
+            <p>Your request for {book?.title} is awaiting librarian approval.</p>
+            <p>You can track its status in your borrow requests.</p>
+            <Link className="text-button" to="/my-requests">View my requests</Link>
           </div>
         ) : book ? (
           <>
@@ -82,7 +79,7 @@ export default function BorrowPage() {
               <span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} />
               <div>
                 <strong>{book.availableCopies > 0 ? book.availableCopies + ' copies available' : 'Currently unavailable'}</strong>
-                <p>One available copy will be reserved when your request is confirmed.</p>
+                <p>A copy is reserved only after a librarian approves and issues the request.</p>
               </div>
             </div>
             <div className="book-facts">
@@ -96,7 +93,7 @@ export default function BorrowPage() {
               onClick={submitBorrowRequest}
               disabled={submitting || book.availableCopies < 1}
             >
-              {submitting ? 'Submitting request…' : 'Confirm borrowing request'}
+              {submitting ? 'Submitting request…' : 'Submit borrow request'}
               <CalendarDays size={15} />
             </button>
           </>
