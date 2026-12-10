@@ -15,7 +15,6 @@ export default function MyLoansPage() {
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [returningId, setReturningId] = useState('');
 
   const loadLoans = useCallback(async (signal) => {
     setError('');
@@ -36,19 +35,6 @@ export default function MyLoansPage() {
     loadLoans(controller.signal);
     return () => controller.abort();
   }, [loadLoans]);
-
-  async function returnBook(loanId) {
-    setReturningId(loanId);
-    setError('');
-    try {
-      const returned = await returnBorrowedBook(loanId);
-      setLoans((current) => current.map((loan) => loan.id === loanId ? returned : loan));
-    } catch (requestError) {
-      setError(getApiError(requestError));
-    } finally {
-      setReturningId('');
-    }
-  }
 
   const activeLoans = loans.filter((loan) => !loan.returnedAt);
   const isOverdue = (loan) => new Date(loan.dueAt).getTime() < Date.now();
