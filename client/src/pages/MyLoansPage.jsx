@@ -74,8 +74,12 @@ export default function MyLoansPage() {
                   <p>by {loan.book?.author || 'Unknown author'}</p>
                   <p>{active ? 'Due ' + formatDate(loan.dueAt) : 'Returned ' + formatDate(loan.returnedAt)}</p>
                   <p className={overdue ? 'form-error' : 'field-hint'}>{overdue ? 'Overdue — please return this book' : active ? 'Active loan · 20-day period' : 'Returned'}</p>
+                  {active && (
+                    <div className="field-hint">
+                      Return this book to a librarian to complete the return and calculate any applicable fine.
+                    </div>
+                  )}
                 </div>
-                {active && <p className="field-hint">Return this book to a librarian to complete the return and calculate any applicable fine.</p>}
               </article>
             );
           })}
