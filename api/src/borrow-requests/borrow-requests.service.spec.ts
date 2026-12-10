@@ -21,6 +21,13 @@ describe('BorrowRequestsService', () => {
     tx.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author' });
     tx.borrowRequest.findFirst.mockResolvedValue(null);
     tx.borrowRequest.create.mockResolvedValue({ id: 'request-1', bookTitle: 'Snapshot title', bookAuthor: 'Snapshot author' });
+    tx.borrowRequest.update.mockResolvedValue({ id: 'request-1', status: BorrowStatus.RETURNED, fineAmount: 10 });
+    tx.loan.count.mockResolvedValue(0);
+    tx.loan.create.mockResolvedValue({ id: 'loan-1' });
+    tx.loan.findUnique.mockResolvedValue({ id: 'loan-1', returnedAt: null });
+    tx.loan.updateMany.mockResolvedValue({ count: 1 });
+    tx.book.updateMany.mockResolvedValue({ count: 1 });
+    tx.book.update.mockResolvedValue({ id: 'book-1' });
     prisma.$transaction.mockImplementation(
       (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
     );
