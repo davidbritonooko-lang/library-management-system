@@ -9,9 +9,9 @@ describe('BorrowRequestsService', () => {
     $transaction: vi.fn(),
   };
   const tx = {
-    borrowRequest: { findUnique: vi.fn(), update: vi.fn() },
+    borrowRequest: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     loan: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
-    book: { updateMany: vi.fn(), update: vi.fn() },
+    book: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
   };
   let service: BorrowRequestsService;
 
@@ -29,7 +29,7 @@ describe('BorrowRequestsService', () => {
   it('stores a title and author snapshot when a patron requests a book', async () => {
     await service.create('user-1', 'book-1');
 
-    expect(prisma.borrowRequest.create).toHaveBeenCalledWith({
+    expect(tx.borrowRequest.create).toHaveBeenCalledWith({
       data: {
         userId: 'user-1',
         bookId: 'book-1',
@@ -40,10 +40,10 @@ describe('BorrowRequestsService', () => {
   });
 
   it('rejects duplicate active requests for the same book', async () => {
-    prisma.borrowRequest.findFirst.mockResolvedValue({ id: 'existing-request' });
+    tx.borrowRequest.findFirst.mockResolvedValue({ id: 'existing-request' });
 
     await expect(service.create('user-1', 'book-1')).rejects.toMatchObject({ status: 409 });
-    expect(prisma.borrowRequest.create).not.toHaveBeenCalled();
+    expect(tx.borrowRequest.create).not.toHaveBeenCalled();
   });
 
   it('rejects invalid librarian status transitions', async () => {
