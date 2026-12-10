@@ -1,15 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, CalendarDays } from 'lucide-react';
+import { ArrowLeft, BookOpen } from 'lucide-react';
 import { createBorrowRequest, getApiError, getBook } from '../services/api.js';
-
-function formatDate(value) {
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
-}
 
 export default function BorrowPage() {
   const { id } = useParams();
@@ -62,7 +54,7 @@ export default function BorrowPage() {
           <p className="auth-description" role="status">Loading book details…</p>
         ) : error && !book ? (
           <p className="form-error" role="alert">{error}</p>
-        ) : loan ? (
+        ) : borrowRequest ? (
           <div className="form-notice" role="status">
             <strong>Borrow request submitted.</strong>
             <p>Your request for {book?.title} is awaiting librarian approval.</p>
@@ -72,8 +64,8 @@ export default function BorrowPage() {
         ) : book ? (
           <>
             <p className="auth-description">
-              Confirm your request for <strong>{book.title}</strong> by {book.author}.
-              Each member may hold up to 2 active loans. The loan period is 20 days.
+              Request <strong>{book.title}</strong> by {book.author}.
+              Each member may hold up to 2 active loans. The loan period is 20 days after issue.
             </p>
             <div className="availability-panel">
               <span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} />
@@ -87,14 +79,8 @@ export default function BorrowPage() {
               <div><dt>ACTIVE LOAN LIMIT</dt><dd>2 books</dd></div>
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button
-              className="primary-button auth-submit"
-              type="button"
-              onClick={submitBorrowRequest}
-              disabled={submitting || book.availableCopies < 1}
-            >
+            <button className="primary-button auth-submit" type="button" onClick={submitBorrowRequest} disabled={submitting}>
               {submitting ? 'Submitting request…' : 'Submit borrow request'}
-              <CalendarDays size={15} />
             </button>
           </>
         ) : null}
