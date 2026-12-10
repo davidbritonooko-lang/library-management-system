@@ -6,7 +6,11 @@ export default function Navbar() {
   const { count } = useReadingList();
   const navigate = useNavigate();
   let authenticated = false;
-  try { authenticated = Boolean(localStorage.getItem('auth_token')); } catch { authenticated = false; }
+  let role = '';
+  try {
+    authenticated = Boolean(localStorage.getItem('auth_token'));
+    role = JSON.parse(localStorage.getItem('auth_user') || 'null')?.role || '';
+  } catch { authenticated = false; }
 
   function logout() {
     try {
