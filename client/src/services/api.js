@@ -34,11 +34,6 @@ export async function getGenres(signal) {
   return response.data;
 }
 
-export async function createBorrow(bookId) {
-  const response = await api.post('/borrow', { bookId });
-  return response.data;
-}
-
 export async function createBorrowRequest(bookId) {
   const response = await api.post('/borrow-requests', { bookId });
   return response.data;
@@ -101,11 +96,6 @@ export async function createLibrarySpace(payload) {
 
 export async function getMyLoans(signal) {
   const response = await api.get('/borrow/me', { signal });
-  return response.data;
-}
-
-export async function returnBorrowedBook(loanId) {
-  const response = await api.patch('/borrow/' + encodeURIComponent(loanId) + '/return');
   return response.data;
 }
 
