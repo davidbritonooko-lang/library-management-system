@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, RotateCcw } from 'lucide-react';
-import { getApiError, getMyLoans, returnBorrowedBook } from '../services/api.js';
+import { ArrowLeft, BookOpen } from 'lucide-react';
+import { getApiError, getMyLoans } from '../services/api.js';
 
 function formatDate(value) {
   return new Intl.DateTimeFormat(undefined, {
@@ -15,7 +15,6 @@ export default function MyLoansPage() {
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [returningId, setReturningId] = useState('');
 
   const loadLoans = useCallback(async (signal) => {
     setError('');
@@ -36,19 +35,6 @@ export default function MyLoansPage() {
     loadLoans(controller.signal);
     return () => controller.abort();
   }, [loadLoans]);
-
-  async function returnBook(loanId) {
-    setReturningId(loanId);
-    setError('');
-    try {
-      const returned = await returnBorrowedBook(loanId);
-      setLoans((current) => current.map((loan) => loan.id === loanId ? returned : loan));
-    } catch (requestError) {
-      setError(getApiError(requestError));
-    } finally {
-      setReturningId('');
-    }
-  }
 
   const activeLoans = loans.filter((loan) => !loan.returnedAt);
   const isOverdue = (loan) => new Date(loan.dueAt).getTime() < Date.now();
@@ -88,19 +74,12 @@ export default function MyLoansPage() {
                   <p>by {loan.book?.author || 'Unknown author'}</p>
                   <p>{active ? 'Due ' + formatDate(loan.dueAt) : 'Returned ' + formatDate(loan.returnedAt)}</p>
                   <p className={overdue ? 'form-error' : 'field-hint'}>{overdue ? 'Overdue — please return this book' : active ? 'Active loan · 20-day period' : 'Returned'}</p>
+                  {active && (
+                    <div className="field-hint">
+                      Return this book to a librarian to complete the return and calculate any applicable fine.
+                    </div>
+                  )}
                 </div>
-                {active && (
-                  <div className="saved-book-actions">
-                    <button
-                      className="outline-button"
-                      type="button"
-                      onClick={() => returnBook(loan.id)}
-                      disabled={returningId === loan.id}
-                    >
-                      <RotateCcw size={14} /> {returningId === loan.id ? 'Returning…' : 'Return book'}
-                    </button>
-                  </div>
-                )}
               </article>
             );
           })}
