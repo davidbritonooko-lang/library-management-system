@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BookOpen, RotateCcw } from 'lucide-react';
-import { getApiError, getMyLoans, returnBorrowedBook } from '../services/api.js';
+import { ArrowLeft, BookOpen } from 'lucide-react';
+import { getApiError, getMyLoans } from '../services/api.js';
 
 function formatDate(value) {
   return new Intl.DateTimeFormat(undefined, {
@@ -89,18 +89,7 @@ export default function MyLoansPage() {
                   <p>{active ? 'Due ' + formatDate(loan.dueAt) : 'Returned ' + formatDate(loan.returnedAt)}</p>
                   <p className={overdue ? 'form-error' : 'field-hint'}>{overdue ? 'Overdue — please return this book' : active ? 'Active loan · 20-day period' : 'Returned'}</p>
                 </div>
-                {active && (
-                  <div className="saved-book-actions">
-                    <button
-                      className="outline-button"
-                      type="button"
-                      onClick={() => returnBook(loan.id)}
-                      disabled={returningId === loan.id}
-                    >
-                      <RotateCcw size={14} /> {returningId === loan.id ? 'Returning…' : 'Return book'}
-                    </button>
-                  </div>
-                )}
+                {active && <p className="field-hint">Return this book to a librarian to complete the return and calculate any applicable fine.</p>}
               </article>
             );
           })}
