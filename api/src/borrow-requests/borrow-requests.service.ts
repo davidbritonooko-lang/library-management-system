@@ -74,7 +74,7 @@ export class BorrowRequestsService {
         }
 
         if (status === BorrowStatus.CANCELLED) {
-          if (![BorrowStatus.REQUESTED, BorrowStatus.APPROVED].includes(request.status)) {
+          if (request.status !== BorrowStatus.REQUESTED && request.status !== BorrowStatus.APPROVED) {
             throw new ConflictException('Only requested or approved requests can be cancelled');
           }
           return tx.borrowRequest.update({ where: { id }, data: { status } });
@@ -110,7 +110,7 @@ export class BorrowRequestsService {
         }
 
         if (status === BorrowStatus.RETURNED) {
-          if (![BorrowStatus.BORROWED, BorrowStatus.OVERDUE].includes(request.status) || !request.dueDate) {
+          if ((request.status !== BorrowStatus.BORROWED && request.status !== BorrowStatus.OVERDUE) || !request.dueDate) {
             throw new ConflictException('Only borrowed or overdue requests can be returned');
           }
           const loan = await tx.loan.findUnique({ where: { borrowRequestId: id } });
