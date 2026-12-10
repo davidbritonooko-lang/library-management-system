@@ -36,7 +36,11 @@ The catalog consumes the API's `{ data, meta }` pagination response. Search matc
 - Both endpoints return access_token and a user object. The client stores the token and attaches it as a bearer token to API requests.
 - Reading-list actions are available from catalog cards and book details. Guest lists persist in browser storage and are merged into a user-specific browser list after login.
 - User-specific reading lists currently remain in the browser; the API does not expose a server-side reading-list endpoint, so they do not synchronize across devices.
-- /spaces/book and /borrow/:id are protected client routes. The current API has no space inventory, booking, or borrowing endpoints. The space form therefore validates its fields only and does not create a reservation; the borrowing route explains that submission is unavailable.
+- /borrow/:id submits a BorrowRequest for librarian review; /my-requests displays request status and allows cancellation before issue.
+- /spaces/book lists available spaces, creates bookings, displays reservations, and allows cancellation.
+- Librarians can use /admin to approve/reject requests, issue books, mark overdue/returned, create spaces, and review/cancel bookings.
+- Borrowing is issued only from an approved request. The backend enforces the 2-active-loan limit and 20-day due date; fines are calculated server-side on return.
+- Booking conflicts are checked by the API using overlapping time ranges inside a serializable database transaction.
 
 ## Client tests
 
