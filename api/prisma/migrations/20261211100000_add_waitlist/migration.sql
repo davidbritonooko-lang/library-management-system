@@ -17,7 +17,7 @@ CREATE INDEX "WaitlistEntry_userId_status_idx"
 
 CREATE UNIQUE INDEX "WaitlistEntry_one_active_per_user_book_key"
   ON "WaitlistEntry"("userId", "bookId")
-  WHERE "status" IN ('WAITING', 'READY');
+  WHERE "status" IN ('WAITING', 'READY', 'CLAIMED');
 
 ALTER TABLE "WaitlistEntry"
   ADD CONSTRAINT "WaitlistEntry_userId_fkey"
