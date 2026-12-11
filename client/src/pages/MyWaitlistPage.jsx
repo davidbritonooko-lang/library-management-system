@@ -78,7 +78,8 @@ export default function MyWaitlistPage() {
           <p>by {entry.book?.author || 'Unknown author'}</p>
           <p>Joined {date(entry.createdAt)}</p>
           {entry.status === 'READY' && <p className="form-notice" role="status">A copy is available. Submit your borrow request now.</p>}
-          {entry.status === 'FULFILLED' && <p>Your waitlist turn was used to submit a borrow request. Track it under My requests.</p>}
+          {entry.status === 'CLAIMED' && <p>Your borrow request is pending librarian approval.</p>}
+          {entry.status === 'FULFILLED' && <p>The book was issued. This waitlist entry is complete.</p>}
         </div>
         {['WAITING', 'READY'].includes(entry.status) && (
           <button className="outline-button" type="button" onClick={() => cancel(entry.id)} disabled={busyId === entry.id}>
