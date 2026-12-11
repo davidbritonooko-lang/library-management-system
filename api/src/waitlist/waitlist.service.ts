@@ -90,7 +90,7 @@ export class WaitlistService {
 
   findAll() {
     return this.prisma.waitlistEntry.findMany({
-      where: { status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY] } },
+      where: { status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY, WaitlistStatus.CLAIMED] } },
       include: {
         book: true,
         user: { select: { id: true, name: true, email: true } },
