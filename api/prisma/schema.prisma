@@ -66,6 +66,8 @@ model Book {
   loans           Loan[]
   borrowRequests  BorrowRequest[]
   waitlistEntries WaitlistEntry[]
+
+  @@index([genreId])
 }
 
 model Loan {
