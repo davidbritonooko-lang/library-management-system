@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, WaitlistStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { promoteAvailableWaitlistEntries } from './promote-available-waitlist-entries.js';
 
 function hasPrismaCode(error: unknown, code: string): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
@@ -118,16 +119,16 @@ export class WaitlistService {
         });
 
         if (entry.status === WaitlistStatus.READY) {
-          const next = await tx.waitlistEntry.findFirst({
-            where: { bookId: entry.bookId, status: WaitlistStatus.WAITING },
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-            select: { id: true },
+          const book = await tx.book.findUnique({
+            where: { id: entry.bookId },
+            select: { availableCopies: true },
           });
-          if (next) {
-            await tx.waitlistEntry.update({
-              where: { id: next.id },
-              data: { status: WaitlistStatus.READY, notifiedAt: new Date() },
-            });
+          if (book) {
+            await promoteAvailableWaitlistEntries(
+              tx,
+              entry.bookId,
+              book.availableCopies,
+            );
           }
         }
 
