@@ -33,7 +33,7 @@ describe('BorrowRequestsService', () => {
     tx.loan.findUnique.mockResolvedValue({ id: 'loan-1', returnedAt: null });
     tx.loan.updateMany.mockResolvedValue({ count: 1 });
     tx.book.updateMany.mockResolvedValue({ count: 1 });
-    tx.book.update.mockResolvedValue({ id: 'book-1' });
+    tx.book.update.mockResolvedValue({ id: 'book-1', availableCopies: 1 });
     prisma.$transaction.mockImplementation(
       (callback: (transaction: typeof tx) => Promise<unknown>) => callback(tx),
     );
