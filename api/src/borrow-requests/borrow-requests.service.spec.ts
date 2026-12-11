@@ -9,7 +9,7 @@ describe('BorrowRequestsService', () => {
     $transaction: vi.fn(),
   };
   const tx = {
-    borrowRequest: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+    borrowRequest: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     loan: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     book: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     waitlistEntry: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
@@ -67,7 +67,7 @@ describe('BorrowRequestsService', () => {
     expect(tx.borrowRequest.create).not.toHaveBeenCalled();
   });
 
-  it('fulfils the ready waitlist entry when its patron submits a borrow request', async () => {
+  it('claims the ready waitlist entry while its borrow request is pending', async () => {
     tx.book.findUnique.mockResolvedValue({
       id: 'book-1',
       title: 'Snapshot title',
@@ -82,7 +82,10 @@ describe('BorrowRequestsService', () => {
 
     await service.create('user-1', 'book-1');
 
-    expect(tx.waitlistEntry.update).not.toHaveBeenCalled();
+    expect(tx.waitlistEntry.update).toHaveBeenCalledWith({
+      where: { id: 'waitlist-1' },
+      data: { status: WaitlistStatus.CLAIMED },
+    });
   });
 
   it('rejects duplicate active requests for the same book', async () => {
@@ -90,6 +93,23 @@ describe('BorrowRequestsService', () => {
 
     await expect(service.create('user-1', 'book-1')).rejects.toMatchObject({ status: 409 });
     expect(tx.borrowRequest.create).not.toHaveBeenCalled();
+  });
+
+  it('releases a claimed waitlist entry when its patron cancels the borrow request', async () => {
+    tx.borrowRequest.updateMany.mockResolvedValue({ count: 1 });
+    tx.borrowRequest.findUnique.mockResolvedValueOnce({ userId: 'user-1' }).mockResolvedValueOnce({ bookId: 'book-1' });
+    tx.borrowRequest.findUnique.mockResolvedValueOnce({ id: 'request-1', status: BorrowStatus.CANCELLED });
+
+    await service.cancelMine('user-1', 'request-1');
+
+    expect(tx.waitlistEntry.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        bookId: 'book-1',
+        status: WaitlistStatus.CLAIMED,
+      },
+      data: { status: WaitlistStatus.READY },
+    });
   });
 
   it('rejects invalid librarian status transitions', async () => {
