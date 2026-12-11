@@ -88,9 +88,9 @@ export default function AdminManagementPage() {
       </section>
       <section className="booking-card">
         <h2><BookOpen size={19} /> High-demand book waitlist</h2>
-        {waitlist.length === 0 ? <p className="auth-description">No active waitlist entries.</p> : <div className="saved-book-list">{waitlist.map((entry, index) => <article className="saved-book" key={entry.id}>
+        {waitlist.length === 0 ? <p className="auth-description">No active waitlist entries.</p> : <div className="saved-book-list">{waitlist.map((entry) => <article className="saved-book" key={entry.id}>
           <div className="saved-book-cover"><BookOpen size={22} /></div>
-          <div className="saved-book-info"><span>{entry.status} · Queue #{index + 1}</span><h3>{entry.book?.title}</h3><p>by {entry.book?.author}</p><p>Patron: {entry.user?.name || entry.user?.email}</p></div>
+          <div className="saved-book-info"><span>{entry.status}</span><h3>{entry.book?.title}</h3><p>by {entry.book?.author}</p><p>Patron: {entry.user?.name || entry.user?.email}</p></div>
         </article>)}</div>}
       </section>
       <section className="booking-card">
