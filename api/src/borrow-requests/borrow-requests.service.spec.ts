@@ -144,7 +144,7 @@ describe('BorrowRequestsService', () => {
       where: {
         userId: 'user-1',
         bookId: 'book-1',
-        status: WaitlistStatus.READY,
+        status: WaitlistStatus.CLAIMED,
       },
       data: { status: WaitlistStatus.FULFILLED },
     });
