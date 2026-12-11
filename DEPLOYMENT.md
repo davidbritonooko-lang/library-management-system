@@ -95,6 +95,14 @@ The committed `client/vercel.json` rewrites application routes to `index.html`, 
 
 After the client domain is known, add its exact origin to the API's `CORS_ORIGINS` setting and redeploy/restart the API.
 
+### Verified hosting configuration gaps
+
+The existing Vercel production projects are connected to this repository. The client production `VITE_API_URL` points to the API's production domain. The API project's current production environment inventory contains `DATABASE_URL` and `JWT_SECRET`, but does not contain `DIRECT_URL` or `CORS_ORIGINS`. Add the direct/session-pooler migration URL and the exact client production origin before release. Do not retrieve, print or commit secret values.
+
+The client project also contains `DATABASE_URL` and `JWT_SECRET` environment variables. The client application uses `VITE_API_URL`; these server credentials are not needed by browser code and should be removed from the client project after confirming no build integration depends on them. They are not prefixed with `VITE_` and therefore are not automatically exposed to browser code.
+
+The Supabase security advisor also reports a public `SECURITY DEFINER` event-trigger function named `public.rls_auto_enable()` with EXECUTE granted to `anon` and `authenticated`. Its body is scoped to enabling RLS on new public tables and uses a fixed `pg_catalog` search path, but the grants should still be reviewed and narrowed if direct invocation is not required. This database-level item has not been modified.
+
 ## Release smoke tests
 
 Run these checks against the deployed environment using non-sensitive test accounts:
