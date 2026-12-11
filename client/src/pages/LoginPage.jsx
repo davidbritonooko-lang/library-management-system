@@ -16,7 +16,7 @@ export default function LoginPage() {
     event.preventDefault(); setError(''); setLoading(true);
     try {
       const { data } = await api.post('/auth/login', form);
-      persistAuthSession(data);
+      persistAuthSession(data, undefined, undefined, 'The server returned an invalid login response.');
       navigate(location.state?.from?.pathname || '/', { replace: true });
     } catch (err) { setError(err.response ? getApiError(err) : (err.message || getApiError(err))); }
     finally { setLoading(false); }
