@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
+import { readAuthSession } from '../services/authSession.js';
 import {
   GUEST_READING_LIST_KEY,
   USER_READING_LIST_PREFIX,
@@ -10,12 +11,8 @@ import {
 const ReadingListContext = createContext(null);
 
 function getInitialKey() {
-  try {
-    const user = JSON.parse(localStorage.getItem('auth_user') || 'null');
-    return user?.id ? USER_READING_LIST_PREFIX + user.id : GUEST_READING_LIST_KEY;
-  } catch {
-    return GUEST_READING_LIST_KEY;
-  }
+  const userId = readAuthSession().user?.id;
+  return userId ? USER_READING_LIST_PREFIX + userId : GUEST_READING_LIST_KEY;
 }
 
 export function ReadingListProvider({ children }) {

@@ -2,14 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen, XCircle } from 'lucide-react';
 import { cancelWaitlistEntry, getApiError, getMyWaitlist } from '../services/api.js';
-
-function date(value) {
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(value));
-}
+import { formatDate } from '../utils/dateTime.js';
 
 export default function MyWaitlistPage() {
   const [entries, setEntries] = useState([]);
@@ -76,7 +69,7 @@ export default function MyWaitlistPage() {
           <span>{entry.status}{entry.position ? ' · Queue position ' + entry.position : ''}</span>
           <h2>{entry.book?.title || 'Library title'}</h2>
           <p>by {entry.book?.author || 'Unknown author'}</p>
-          <p>Joined {date(entry.createdAt)}</p>
+          <p>Joined {formatDate(entry.createdAt, { year: 'numeric', month: 'short', day: 'numeric' })}</p>
           {entry.status === 'READY' && <p className="form-notice" role="status">A copy is available. Submit your borrow request now.</p>}
           {entry.status === 'CLAIMED' && <p>Your borrow request is pending librarian approval.</p>}
           {entry.status === 'FULFILLED' && <p>The book was issued. This waitlist entry is complete.</p>}

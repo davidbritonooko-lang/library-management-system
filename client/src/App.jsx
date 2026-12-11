@@ -5,7 +5,8 @@ import {
   CircleAlert, Compass, Search, SlidersHorizontal, Sparkles,
   X,
 } from 'lucide-react';
-import { getApiError, getBook, getBooks, getGenres } from './services/api.js';
+import { getApiError, getBooks, getGenres } from './services/api.js';
+import { useBookDetails } from './hooks/useBookDetails.js';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { ReadingListProvider, useReadingList } from './context/ReadingListContext.jsx';
@@ -152,14 +153,7 @@ function HomePage() {
 function BookDetailPage() {
   const { id } = useParams();
   const { books, addBook, removeBook } = useReadingList();
-  const [book, setBook] = useState(null); const [loading, setLoading] = useState(true); const [error, setError] = useState('');
-  useEffect(() => {
-    const controller = new AbortController(); setLoading(true); setError('');
-    getBook(id, controller.signal).then(setBook).catch((err) => {
-      if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') setError(getApiError(err));
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [id]);
+  const { book, loading, error } = useBookDetails(id);
   return <><Navbar /><main className="detail-page"><Link className="back-link" to="/"><ArrowLeft size={16} /> Back to collection</Link>
     {loading ? <div className="detail-loading"><div className="skeleton-cover" /><div><div className="skeleton-line" /><div className="skeleton-line short" /></div></div> : error ? <Notice title="We couldn't open this book" message={error} action={<Link className="text-button" to="/">Return to the catalog <ArrowRight size={14} /></Link>} /> : book ? <div className="detail-layout"><div className="detail-art-wrap"><div className="detail-art" style={coverStyle(book)}><span className="detail-art-brand">OPEN SHELF · LIBRARY EDITION</span><div className="detail-art-title">{book.title}</div><span className="detail-art-author">{book.author}</span><div className="detail-art-footer"><BookOpen size={22} /><span>READ · DISCOVER · REPEAT</span></div></div><span className="art-note">A story waiting to be opened.</span></div><article className="detail-content"><div className="eyebrow"><span className="eyebrow-line" /> BOOK DETAILS</div><span className="detail-genre">{book.genre?.name || 'Library collection'}</span><h1>{book.title}</h1><p className="detail-author">by {book.author}</p><div className="detail-divider" /><p className="detail-intro">Every book holds a world of its own. Discover this title in our library collection and find a little time for a new perspective.</p><dl className="book-facts"><div><dt>ISBN</dt><dd>{book.isbn}</dd></div><div><dt>GENRE</dt><dd>{book.genre?.name || '—'}</dd></div><div><dt>TOTAL COPIES</dt><dd>{book.totalCopies}</dd></div><div><dt>AVAILABLE</dt><dd>{book.availableCopies} of {book.totalCopies}</dd></div></dl><div className="availability-panel"><span className={book.availableCopies > 0 ? 'status-dot' : 'status-dot unavailable'} /><div><strong>{book.availableCopies > 0 ? 'Available in the library' : 'Not currently available'}</strong><p>{book.availableCopies > 0 ? 'This title is currently on the shelf.' : 'Check back soon for availability.'}</p></div></div><div className="detail-actions"><button className="primary-button" type="button" onClick={() => books.some((item) => item.id === book.id) ? removeBook(book.id) : addBook(book)}>{books.some((item) => item.id === book.id) ? "Remove from reading list" : "Add to reading list"} <BookOpen size={15} /></button><Link to={"/borrow/" + book.id} className="outline-button">Borrow this book</Link><Link to="/" className="text-button">Explore more books <ArrowRight size={14} /></Link></div></article></div> : null}
   </main><Footer /></>;

@@ -2,10 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen, XCircle } from 'lucide-react';
 import { cancelBorrowRequest, getApiError, getMyBorrowRequests } from '../services/api.js';
-
-function date(value) {
-  return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(value));
-}
+import { formatDate } from '../utils/dateTime.js';
 
 export default function MyBorrowRequestsPage() {
   const [requests, setRequests] = useState([]);
@@ -50,7 +47,7 @@ export default function MyBorrowRequestsPage() {
     {loading ? <p className="auth-description" role="status">Loading your requests…</p> : requests.length === 0 ? <section className="feature-empty"><BookOpen size={30} /><h2>No borrow requests</h2><p>When you request a book, its approval status will appear here.</p><Link className="primary-button" to="/">Explore books</Link></section> : <div className="saved-book-list">
       {requests.map((request) => <article className="saved-book" key={request.id}>
         <div className="saved-book-cover"><BookOpen size={23} /></div>
-        <div className="saved-book-info"><span>{request.status}</span><h2>{request.bookTitle}</h2><p>by {request.bookAuthor}</p><p>Requested {date(request.requestDate)}</p>{request.dueDate && <p>Due {date(request.dueDate)}</p>}{request.status === 'RETURNED' && <p>Fine: {Number(request.fineAmount).toFixed(2)}</p>}</div>
+        <div className="saved-book-info"><span>{request.status}</span><h2>{request.bookTitle}</h2><p>by {request.bookAuthor}</p><p>Requested {formatDate(request.requestDate, { year: 'numeric', month: 'short', day: 'numeric' })}</p>{request.dueDate && <p>Due {formatDate(request.dueDate, { year: 'numeric', month: 'short', day: 'numeric' })}</p>}{request.status === 'RETURNED' && <p>Fine: {Number(request.fineAmount).toFixed(2)}</p>}</div>
         {['REQUESTED', 'APPROVED'].includes(request.status) && <button className="outline-button" type="button" onClick={() => cancel(request.id)} disabled={busyId === request.id}><XCircle size={14} /> {busyId === request.id ? 'Cancelling…' : 'Cancel request'}</button>}
       </article>)}
     </div>}

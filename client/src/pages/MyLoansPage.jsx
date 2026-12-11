@@ -2,14 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { getApiError, getMyLoans } from '../services/api.js';
-
-function formatDate(value) {
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
-}
+import { formatDate } from '../utils/dateTime.js';
 
 export default function MyLoansPage() {
   const [loans, setLoans] = useState([]);
@@ -72,7 +65,7 @@ export default function MyLoansPage() {
                   <span>{loan.book?.genre?.name || 'Library collection'}</span>
                   <h2>{loan.book?.title || 'Book record unavailable'}</h2>
                   <p>by {loan.book?.author || 'Unknown author'}</p>
-                  <p>{active ? 'Due ' + formatDate(loan.dueAt) : 'Returned ' + formatDate(loan.returnedAt)}</p>
+                  <p>{active ? 'Due ' + formatDate(loan.dueAt, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Returned ' + formatDate(loan.returnedAt, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                   <p className={overdue ? 'form-error' : 'field-hint'}>{overdue ? 'Overdue — please return this book' : active ? 'Active loan · 20-day period' : 'Returned'}</p>
                   {active && (
                     <div className="field-hint">
