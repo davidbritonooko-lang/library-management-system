@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen } from 'lucide-react';
 import api, { getApiError } from '../services/api.js';
+import { persistAuthSession } from '../services/authSession.js';
 
 export default function LoginPage() {
   const [form, setForm] = useState({ email: '', password: '' });
@@ -15,10 +16,7 @@ export default function LoginPage() {
     event.preventDefault(); setError(''); setLoading(true);
     try {
       const { data } = await api.post('/auth/login', form);
-      if (!data?.access_token || !data?.user?.id) throw new Error('The server returned an invalid login response.');
-      localStorage.setItem('auth_token', data.access_token);
-      localStorage.setItem('auth_user', JSON.stringify(data.user));
-      window.dispatchEvent(new CustomEvent('reading-list:login', { detail: { userId: data.user.id } }));
+      persistAuthSession(data);
       navigate(location.state?.from?.pathname || '/', { replace: true });
     } catch (err) { setError(err.response ? getApiError(err) : (err.message || getApiError(err))); }
     finally { setLoading(false); }
