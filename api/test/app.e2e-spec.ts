@@ -75,6 +75,31 @@ describe('AppController (e2e)', () => {
     });
   });
 
+  describe('waitlist authorization', () => {
+    it('rejects unauthenticated waitlist access', async () => {
+      await request(app!.getHttpServer())
+        .post('/waitlist')
+        .send({ bookId: '00000000-0000-4000-8000-000000000001' })
+        .expect(401);
+
+      await request(app!.getHttpServer())
+        .get('/admin/waitlist')
+        .expect(401);
+    });
+
+    it('rejects patron access to the librarian waitlist queue', async () => {
+      const token = await jwtService.signAsync({
+        sub: '00000000-0000-4000-8000-000000000002',
+        role: Role.PATRON,
+      });
+
+      await request(app!.getHttpServer())
+        .get('/admin/waitlist')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(403);
+    });
+  });
+
   afterEach(async () => {
     await app?.close();
     app = undefined;
