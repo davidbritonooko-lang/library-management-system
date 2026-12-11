@@ -1,25 +1,15 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, BookOpen, LogOut } from 'lucide-react';
 import { useReadingList } from '../context/ReadingListContext.jsx';
+import { clearAuthSession, readAuthSession } from '../services/authSession.js';
 
 export default function Navbar() {
   const { count } = useReadingList();
   const navigate = useNavigate();
-  let authenticated = false;
-  let role = '';
-  try {
-    authenticated = Boolean(localStorage.getItem('auth_token'));
-    role = JSON.parse(localStorage.getItem('auth_user') || 'null')?.role || '';
-  } catch { authenticated = false; }
+  const { authenticated, role } = readAuthSession();
 
   function logout() {
-    try {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('auth_user');
-    } catch {
-      // Clear the in-memory session navigation even if storage is unavailable.
-    }
-    window.dispatchEvent(new Event('reading-list:logout'));
+    clearAuthSession();
     navigate('/');
   }
 
