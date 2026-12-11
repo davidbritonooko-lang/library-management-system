@@ -12,7 +12,7 @@ describe('BorrowRequestsService', () => {
     borrowRequest: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     loan: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     book: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-    waitlistEntry: { findFirst: vi.fn(), update: vi.fn() },
+    waitlistEntry: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   };
   let service: BorrowRequestsService;
 
@@ -22,6 +22,7 @@ describe('BorrowRequestsService', () => {
     tx.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author', availableCopies: 2 });
     tx.waitlistEntry.findFirst.mockResolvedValue(null);
     tx.waitlistEntry.update.mockResolvedValue({ id: 'waitlist-1' });
+    tx.waitlistEntry.updateMany.mockResolvedValue({ count: 1 });
     tx.borrowRequest.findFirst.mockResolvedValue(null);
     tx.borrowRequest.create.mockResolvedValue({ id: 'request-1', bookTitle: 'Snapshot title', bookAuthor: 'Snapshot author' });
     tx.borrowRequest.update.mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'request-1', ...data }));
@@ -81,10 +82,7 @@ describe('BorrowRequestsService', () => {
 
     await service.create('user-1', 'book-1');
 
-    expect(tx.waitlistEntry.update).toHaveBeenCalledWith({
-      where: { id: 'waitlist-1' },
-      data: { status: WaitlistStatus.FULFILLED },
-    });
+    expect(tx.waitlistEntry.update).not.toHaveBeenCalled();
   });
 
   it('rejects duplicate active requests for the same book', async () => {
@@ -121,6 +119,14 @@ describe('BorrowRequestsService', () => {
     expect(tx.book.updateMany).toHaveBeenCalledWith({
       where: { id: 'book-1', availableCopies: { gt: 0 } },
       data: { availableCopies: { decrement: 1 } },
+    });
+    expect(tx.waitlistEntry.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'user-1',
+        bookId: 'book-1',
+        status: WaitlistStatus.READY,
+      },
+      data: { status: WaitlistStatus.FULFILLED },
     });
     expect(tx.loan.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({
