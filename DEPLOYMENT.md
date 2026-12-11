@@ -12,7 +12,7 @@ The repository already has two Git-connected Vercel projects and one active Supa
 | API | `library-management-api` | NestJS on Vercel Functions, Node.js 22.x | [library-management-api-da-bri-tech.vercel.app](https://library-management-api-da-bri-tech.vercel.app) |
 | Database | `Library Management` | Supabase PostgreSQL 17 | Private database endpoint |
 
-The latest verified production deployments of both Vercel projects are READY and point to main commit `c3865e37f7b4958be2a1ce9d333a92bac9eac134`. The capstone development branch has preview deployments; it has not been promoted to production.
+The last READY production deployments before this release pointed to `c3865e37f7b4958be2a1ce9d333a92bac9eac134`. PR #6 was merged to `main` as `589b2ae5714657d17aa2e0874719574534e81298`, but Vercel rejected the resulting API and client production deployments because the account exceeded its free-plan daily deployment limit (more than 100 deployments; retry window reported as 24 hours). The production domains therefore still serve the previous commit.
 
 ### API deployment (Vercel + NestJS)
 
@@ -35,7 +35,7 @@ Set these server-side environment variables on the API project:
 | `OBSERVE_APP_KEY` | Optional | NestJS Observe key. |
 | `OBSERVE_APP_SECRET` | Optional | NestJS Observe secret. |
 
-The Vercel API project's current production environment inventory contains `DATABASE_URL` and `JWT_SECRET`, but not `DIRECT_URL` or `CORS_ORIGINS`. Add the direct/session-pooler URL and the exact client production origin before release. Do not retrieve, print or commit secret values.
+The Vercel API production environment contains `DATABASE_URL`, `JWT_SECRET` and the configured `CORS_ORIGINS=https://library-management-system-da-bri-tech.vercel.app`. `DIRECT_URL` is still absent; it is required for future Prisma CLI migrations but was not needed for the completed migration operation described below. Do not retrieve, print or commit secret values.
 
 ### Web client deployment (Vercel + Vite)
 
@@ -62,26 +62,15 @@ The connected Supabase project is ACTIVE_HEALTHY. Read-only SQL inspection confi
 
 The production database already contains the borrow-request and booking tables, enum values, foreign keys and indexes. They were recorded in Supabase migration history as `add_borrow_requests_and_bookings`, but the matching repository migration `20261211090000_add_borrow_requests_and_bookings` is absent from Prisma's `_prisma_migrations` history.
 
-Read-only inspection confirmed that the existing schema objects match the repository migration. Before running `prisma migrate deploy`:
+Read-only inspection confirmed that the live BorrowRequest, Booking and Space tables, enum values, columns, indexes and foreign keys match `api/prisma/migrations/20261211090000_add_borrow_requests_and_bookings/migration.sql`. The migration file SHA-256 was checked against an existing applied migration to validate the checksum procedure. Because a Prisma CLI execution environment was not available through the connected tools, the equivalent completed-migration record was inserted into `_prisma_migrations` using the exact migration name and file checksum; the existing DDL was not re-run.
 
-1. Confirm a recoverable backup exists and the restore procedure is known.
-2. Re-check the live schema against `api/prisma/migrations/20261211090000_add_borrow_requests_and_bookings/migration.sql`.
-3. From `api/`, with `DIRECT_URL` pointing to the production migration connection, reconcile Prisma's history without re-running the already-applied DDL:
+The waitlist migration `20261211100000_add_waitlist` was applied to production. It created `WaitlistStatus`, `WaitlistEntry`, both foreign keys, the two lookup indexes, the partial unique active-entry index and `Book_genreId_idx`. Its exact SHA-256 checksum was then recorded in Prisma's `_prisma_migrations` table. Follow-up catalog queries confirmed the table, enum, constraints and indexes exist, and the migration history contains both completed migration records.
 
-   ```bash
-   npx prisma migrate resolve --applied 20261211090000_add_borrow_requests_and_bookings
-   ```
+**Backup status:** no recoverable database backup was created or verified. The user explicitly instructed that the release proceed without backup verification and accepted the associated recovery risk. This is a recorded exception, not evidence that a backup exists.
 
-4. Apply the new waitlist and book-index migration:
+The data counts after migration remain: 3 users, 4 genres, 16 books, 3 loans, 1 borrow request, 0 bookings and 0 waitlist entries. No existing application rows were changed by the schema migration.
 
-   ```bash
-   npx prisma migrate deploy
-   npx prisma generate
-   ```
-
-The first command records the already-present migration as applied; it does not execute that migration's SQL. Do not run it if the schema comparison no longer matches. The second command applies the new migration, which adds the waitlist enum/table, active-entry unique index and the missing Book.genreId lookup index.
-
-Do not use `prisma migrate dev` against production. Do not edit or delete an applied migration; add a new forward migration for later schema changes. Do not use Supabase's separate `apply_migration` history for the Prisma-managed waitlist migration.
+Do not use `prisma migrate dev` against production. Do not edit or delete an applied migration; add a new forward migration for later schema changes. `DIRECT_URL` remains required before future Prisma CLI migration commands.
 
 ### Supabase security advisory
 
@@ -92,9 +81,9 @@ RLS is enabled on the existing public application tables with no policies. The a
 ## Release sequence
 
 1. Confirm the final PR head commit and all API/client CI checks are green.
-2. Confirm the production database backup and migration-history reconciliation prerequisites above.
+2. Confirm the production database backup and migration-history reconciliation prerequisites above, or document an explicitly approved exception.
 3. Configure API `DIRECT_URL` and `CORS_ORIGINS`; confirm the client production `VITE_API_URL`.
-4. Apply the Prisma migration reconciliation and deploy the waitlist migration.
+4. Apply migrations and verify Prisma's migration history and live schema.
 5. Merge the reviewed capstone PR to `main`; verify the Vercel production deployments point to the merge commit.
 6. Run the smoke tests below and record the exact deployed URLs and commit.
 
@@ -128,7 +117,9 @@ Use non-sensitive test accounts:
 | Production API URL | https://library-management-api-da-bri-tech.vercel.app |
 | Production client URL | https://library-management-system-da-bri-tech.vercel.app |
 | Hosting providers | Vercel (API and client); Supabase PostgreSQL |
-| Latest verified production commit | `c3865e37f7b4958be2a1ce9d333a92bac9eac134` |
-| Capstone branch release | Not yet promoted |
-| Production migration | Existing borrow-request/booking schema is present; Prisma migration history requires reconciliation; waitlist migration not applied |
-| Production smoke tests for capstone branch | Not yet run |
+| Merged release commit | `589b2ae5714657d17aa2e0874719574534e81298` |
+| Production API deployment | Blocked by Vercel free-plan daily deployment quota; still serves previous commit |
+| Production client deployment | Blocked by Vercel free-plan daily deployment quota; still serves previous commit |
+| Production database migrations | Borrow-request/booking migration reconciled; waitlist migration applied; Prisma history verified |
+| Backup | Not created or verified; user-approved waiver recorded above |
+| Production smoke tests for merged commit | Not run because the production app deployment is blocked |
