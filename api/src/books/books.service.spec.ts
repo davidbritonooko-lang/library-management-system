@@ -3,16 +3,25 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { FindBooksQueryDto } from './dto/find-books-query.dto.js';
 
 describe('BooksService', () => {
+  const tx = {
+    genre: { findUnique: vi.fn() },
+    book: { findUnique: vi.fn(), update: vi.fn() },
+    waitlistEntry: { count: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
+  };
   const prisma = {
     genre: { findUnique: vi.fn() },
     book: { findMany: vi.fn(), count: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
-    $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
+    $transaction: vi.fn((operation: Promise<unknown>[] | ((transaction: typeof tx) => Promise<unknown>)) =>
+      typeof operation === 'function' ? operation(tx) : Promise.all(operation)),
   };
   let service: BooksService;
 
   beforeEach(() => {
     vi.clearAllMocks();
     service = new BooksService(prisma as unknown as PrismaService);
+    tx.waitlistEntry.count.mockResolvedValue(0);
+    tx.waitlistEntry.findFirst.mockResolvedValue(null);
+    tx.waitlistEntry.update.mockResolvedValue({});
   });
 
   it('builds genre and case-insensitive title/author filters with pagination', async () => {
@@ -68,6 +77,49 @@ describe('BooksService', () => {
       totalPages: 0,
     });
   });
+  it('promotes FIFO waitlist entries when a librarian increases inventory', async () => {
+    tx.book.findUnique.mockResolvedValue({
+      id: 'book-1',
+      totalCopies: 2,
+      availableCopies: 0,
+      genreId: 'genre-1',
+    });
+    tx.book.update.mockResolvedValue({
+      id: 'book-1',
+      totalCopies: 3,
+      availableCopies: 1,
+    });
+    tx.waitlistEntry.findFirst
+      .mockResolvedValueOnce({ id: 'waitlist-first' })
+      .mockResolvedValueOnce(null);
+
+    await service.update('book-1', { totalCopies: 3 });
+
+    expect(tx.book.update).toHaveBeenCalledWith({
+      where: { id: 'book-1' },
+      data: { availableCopies: 1 },
+      include: { genre: true },
+    });
+    expect(tx.waitlistEntry.update).toHaveBeenCalledWith({
+      where: { id: 'waitlist-first' },
+      data: { status: 'READY', notifiedAt: expect.any(Date) },
+    });
+  });
+
+  it('rejects inventory reductions below the number of borrowed copies', async () => {
+    tx.book.findUnique.mockResolvedValue({
+      id: 'book-1',
+      totalCopies: 2,
+      availableCopies: 0,
+      genreId: 'genre-1',
+    });
+
+    await expect(service.update('book-1', { totalCopies: 1 })).rejects.toMatchObject({
+      status: 400,
+    });
+    expect(tx.book.update).not.toHaveBeenCalled();
+  });
+
   it('prevents deleting books that have loan history', async () => {
     prisma.book.findUnique.mockResolvedValue({ id: 'book-1' });
     prisma.book.delete.mockRejectedValue({ code: 'P2003' });
