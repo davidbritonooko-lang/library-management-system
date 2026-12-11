@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { readAuthSession } from '../services/authSession.js';
+import { formatDate, formatTime } from '../utils/dateTime.js';
 import { ArrowLeft, BookOpen, CalendarDays, Plus } from 'lucide-react';
 import {
   cancelAdminBooking, createLibrarySpace, getAdminBookings, getAdminBorrowRequests,
@@ -7,8 +9,7 @@ import {
 } from '../services/api.js';
 
 export default function AdminManagementPage() {
-  let user = null;
-  try { user = JSON.parse(localStorage.getItem('auth_user') || 'null'); } catch { user = null; }
+  const { user } = readAuthSession();
   const [requests, setRequests] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [waitlist, setWaitlist] = useState([]);
@@ -99,7 +100,7 @@ export default function AdminManagementPage() {
       </section>
       <section className="booking-card">
         <h2><CalendarDays size={19} /> All bookings</h2>
-        {bookings.length === 0 ? <p className="auth-description">No bookings found.</p> : <div className="saved-book-list">{bookings.map((booking) => <article className="saved-book" key={booking.id}><div className="saved-book-cover"><CalendarDays size={22} /></div><div className="saved-book-info"><span>{booking.status} · {booking.user?.name || booking.user?.email}</span><h3>{booking.space?.name}</h3><p>{new Date(booking.date).toLocaleDateString()} · {new Date(booking.startTime).toISOString().slice(11,16)}–{new Date(booking.endTime).toISOString().slice(11,16)}</p></div>{booking.status === 'CONFIRMED' && <button className="outline-button" disabled={busyId === booking.id} onClick={() => cancelBooking(booking.id)}>Cancel booking</button>}</article>)}</div>}
+        {bookings.length === 0 ? <p className="auth-description">No bookings found.</p> : <div className="saved-book-list">{bookings.map((booking) => <article className="saved-book" key={booking.id}><div className="saved-book-cover"><CalendarDays size={22} /></div><div className="saved-book-info"><span>{booking.status} · {booking.user?.name || booking.user?.email}</span><h3>{booking.space?.name}</h3><p>{formatDate(booking.date, {})} · {formatTime(booking.startTime)}–{formatTime(booking.endTime)}</p></div>{booking.status === 'CONFIRMED' && <button className="outline-button" disabled={busyId === booking.id} onClick={() => cancelBooking(booking.id)}>Cancel booking</button>}</article>)}</div>}
       </section>
     </>}
   </main>;
