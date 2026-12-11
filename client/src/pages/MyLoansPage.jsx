@@ -2,14 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { getApiError, getMyLoans } from '../services/api.js';
-
-function formatDate(value) {
-  return new Intl.DateTimeFormat(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  }).format(new Date(value));
-}
+import { formatDate } from '../utils/dateTime.js';
 
 export default function MyLoansPage() {
   const [loans, setLoans] = useState([]);
