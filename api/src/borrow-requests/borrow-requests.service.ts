@@ -7,6 +7,7 @@ import {
 import { Prisma, BorrowStatus, WaitlistStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calculateFine } from './fine-calculator.js';
+import { promoteAvailableWaitlistEntries } from '../waitlist/promote-available-waitlist-entries.js';
 
 const LOAN_DAYS = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -186,21 +187,17 @@ export class BorrowRequestsService {
           });
           if (changed.count !== 1) throw new ConflictException('The associated loan has already been returned');
 
-          await tx.book.update({
+          const inventory = await tx.book.update({
             where: { id: request.bookId },
             data: { availableCopies: { increment: 1 } },
+            select: { availableCopies: true },
           });
-          const nextWaitlistEntry = await tx.waitlistEntry.findFirst({
-            where: { bookId: request.bookId, status: WaitlistStatus.WAITING },
-            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-            select: { id: true },
-          });
-          if (nextWaitlistEntry) {
-            await tx.waitlistEntry.update({
-              where: { id: nextWaitlistEntry.id },
-              data: { status: WaitlistStatus.READY, notifiedAt: returnDate },
-            });
-          }
+          await promoteAvailableWaitlistEntries(
+            tx,
+            request.bookId,
+            inventory.availableCopies,
+            returnDate,
+          );
           return tx.borrowRequest.update({
             where: { id },
             data: { status, returnDate, fineAmount },
