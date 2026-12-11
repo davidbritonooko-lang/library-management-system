@@ -142,6 +142,7 @@ describe('BorrowRequestsService', () => {
       status: BorrowStatus.BORROWED,
       dueDate: new Date('2026-01-11T00:00:00.000Z'),
     });
+    tx.waitlistEntry.findFirst.mockResolvedValue({ id: 'waitlist-next' });
     try {
       await service.updateStatus('request-1', BorrowStatus.RETURNED);
       expect(tx.loan.updateMany).toHaveBeenCalledWith({
@@ -151,6 +152,13 @@ describe('BorrowRequestsService', () => {
       expect(tx.book.update).toHaveBeenCalledWith({
         where: { id: 'book-1' },
         data: { availableCopies: { increment: 1 } },
+      });
+      expect(tx.waitlistEntry.update).toHaveBeenCalledWith({
+        where: { id: 'waitlist-next' },
+        data: {
+          status: WaitlistStatus.READY,
+          notifiedAt: new Date('2026-01-12T00:00:00.000Z'),
+        },
       });
       expect(tx.borrowRequest.update).toHaveBeenCalledWith({
         where: { id: 'request-1' },
