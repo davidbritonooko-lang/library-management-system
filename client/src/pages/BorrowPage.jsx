@@ -1,33 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen } from 'lucide-react';
-import { createBorrowRequest, createWaitlistEntry, getApiError, getBook } from '../services/api.js';
+import { createBorrowRequest, createWaitlistEntry, getApiError } from '../services/api.js';
+import { useBookDetails } from '../hooks/useBookDetails.js';
 
 export default function BorrowPage() {
   const { id } = useParams();
-  const [book, setBook] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { book, loading, error: bookError } = useBookDetails(id);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [borrowRequest, setBorrowRequest] = useState(null);
   const [waitlistEntry, setWaitlistEntry] = useState(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError('');
-    getBook(id, controller.signal)
-      .then(setBook)
-      .catch((requestError) => {
-        if (requestError.name !== 'CanceledError' && requestError.code !== 'ERR_CANCELED') {
-          setError(getApiError(requestError));
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [id]);
 
   async function submitBorrowRequest() {
     setSubmitting(true);
