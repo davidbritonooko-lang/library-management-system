@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { readAuthSession } from './authSession.js';
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000',
@@ -7,12 +8,8 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  try {
-    const token = localStorage.getItem('auth_token');
-    if (token) config.headers.Authorization = 'Bearer ' + token;
-  } catch {
-    // Public catalog requests still work when browser storage is unavailable.
-  }
+  const { token } = readAuthSession();
+  if (token) config.headers.Authorization = 'Bearer ' + token;
   return config;
 });
 
