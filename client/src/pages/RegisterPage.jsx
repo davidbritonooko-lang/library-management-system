@@ -15,7 +15,7 @@ export default function RegisterPage() {
     event.preventDefault(); setError(''); setLoading(true);
     try {
       const { data } = await api.post('/auth/register', { ...form, name: form.name.trim(), email: form.email.trim() });
-      persistAuthSession(data);
+      persistAuthSession(data, undefined, undefined, 'The server returned an invalid registration response.');
       navigate('/', { replace: true });
     } catch (err) { setError(err.response ? getApiError(err) : (err.message || getApiError(err))); }
     finally { setLoading(false); }
