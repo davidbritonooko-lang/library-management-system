@@ -65,7 +65,7 @@ export class WaitlistService {
     const activeQueue = await this.prisma.waitlistEntry.findMany({
       where: {
         bookId: { in: bookIds },
-        status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY] },
+        status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY, WaitlistStatus.CLAIMED] },
       },
       select: { id: true, bookId: true },
       orderBy: [{ bookId: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
