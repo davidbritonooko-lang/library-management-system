@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, BorrowStatus } from '../generated/prisma/client.js';
+import { Prisma, BorrowStatus, WaitlistStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calculateFine } from './fine-calculator.js';
 
@@ -24,9 +24,31 @@ export class BorrowRequestsService {
       return await this.prisma.$transaction(async (tx) => {
         const book = await tx.book.findUnique({
           where: { id: bookId },
-          select: { id: true, title: true, author: true },
+          select: { id: true, title: true, author: true, availableCopies: true },
         });
         if (!book) throw new NotFoundException('Book was not found');
+
+        const firstWaitlistEntry = await tx.waitlistEntry.findFirst({
+          where: {
+            bookId,
+            status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY] },
+          },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, userId: true, status: true },
+        });
+        if (firstWaitlistEntry) {
+          if (
+            firstWaitlistEntry.userId !== userId ||
+            firstWaitlistEntry.status !== WaitlistStatus.READY
+          ) {
+            throw new ConflictException('This book is being offered to patrons on the waitlist first');
+          }
+          if (book.availableCopies < 1) {
+            throw new ConflictException('The waitlisted copy is no longer available');
+          }
+        } else if (book.availableCopies < 1) {
+          throw new ConflictException('This book is unavailable. Join the waitlist to be notified when it returns.');
+        }
 
         const existing = await tx.borrowRequest.findFirst({
           where: {
@@ -38,9 +60,16 @@ export class BorrowRequestsService {
         });
         if (existing) throw new ConflictException('You already have an active request for this book');
 
-        return tx.borrowRequest.create({
+        const request = await tx.borrowRequest.create({
           data: { userId, bookId, bookTitle: book.title, bookAuthor: book.author },
         });
+        if (firstWaitlistEntry) {
+          await tx.waitlistEntry.update({
+            where: { id: firstWaitlistEntry.id },
+            data: { status: WaitlistStatus.FULFILLED },
+          });
+        }
+        return request;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (hasPrismaCode(error, 'P2034')) {
@@ -132,6 +161,17 @@ export class BorrowRequestsService {
             where: { id: request.bookId },
             data: { availableCopies: { increment: 1 } },
           });
+          const nextWaitlistEntry = await tx.waitlistEntry.findFirst({
+            where: { bookId: request.bookId, status: WaitlistStatus.WAITING },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { id: true },
+          });
+          if (nextWaitlistEntry) {
+            await tx.waitlistEntry.update({
+              where: { id: nextWaitlistEntry.id },
+              data: { status: WaitlistStatus.READY, notifiedAt: returnDate },
+            });
+          }
           return tx.borrowRequest.update({
             where: { id },
             data: { status, returnDate, fineAmount },
