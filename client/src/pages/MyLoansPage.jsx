@@ -65,7 +65,7 @@ export default function MyLoansPage() {
                   <span>{loan.book?.genre?.name || 'Library collection'}</span>
                   <h2>{loan.book?.title || 'Book record unavailable'}</h2>
                   <p>by {loan.book?.author || 'Unknown author'}</p>
-                  <p>{active ? 'Due ' + formatDate(loan.dueAt) : 'Returned ' + formatDate(loan.returnedAt)}</p>
+                  <p>{active ? 'Due ' + formatDate(loan.dueAt, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Returned ' + formatDate(loan.returnedAt, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
                   <p className={overdue ? 'form-error' : 'field-hint'}>{overdue ? 'Overdue — please return this book' : active ? 'Active loan · 20-day period' : 'Returned'}</p>
                   {active && (
                     <div className="field-hint">
