@@ -16,6 +16,7 @@ import SpaceBookingPage from './pages/SpaceBookingPage.jsx';
 import BorrowPage from './pages/BorrowPage.jsx';
 import MyLoansPage from './pages/MyLoansPage.jsx';
 import MyBorrowRequestsPage from './pages/MyBorrowRequestsPage.jsx';
+import MyWaitlistPage from './pages/MyWaitlistPage.jsx';
 import AdminManagementPage from './pages/AdminManagementPage.jsx';
 
 const LIMIT = 12;
@@ -194,6 +195,7 @@ export default function App() {
     <Route path="/borrow/:id" element={<ProtectedRoute><Navbar /><BorrowPage /><Footer /></ProtectedRoute>} />
     <Route path="/my-loans" element={<ProtectedRoute><Navbar /><MyLoansPage /><Footer /></ProtectedRoute>} />
     <Route path="/my-requests" element={<ProtectedRoute><Navbar /><MyBorrowRequestsPage /><Footer /></ProtectedRoute>} />
+    <Route path="/my-waitlist" element={<ProtectedRoute><Navbar /><MyWaitlistPage /><Footer /></ProtectedRoute>} />
     <Route path="/admin" element={<ProtectedRoute><Navbar /><AdminManagementPage /><Footer /></ProtectedRoute>} />
     <Route path="*" element={<><Navbar /><main className="not-found"><Compass size={35} /><h1>That page is <em>off the map.</em></h1><Link className="primary-button" to="/">Back to the library <ArrowRight size={16} /></Link></main><Footer /></>} />
   </Routes></ReadingListProvider>;
