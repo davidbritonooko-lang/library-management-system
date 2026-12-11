@@ -4,10 +4,7 @@ import { ArrowLeft, CalendarDays, XCircle } from 'lucide-react';
 import {
   cancelSpaceBooking, createSpaceBooking, getApiError, getMyBookings, getSpaces,
 } from '../services/api.js';
-
-function formatDate(value) {
-  return new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(value));
-}
+import { formatDate, formatTime } from '../utils/dateTime.js';
 
 function todayString() {
   const now = new Date();
@@ -116,7 +113,7 @@ export default function SpaceBookingPage() {
           <div className="saved-book-info">
             <span>{booking.status}</span>
             <h3>{booking.space?.name || 'Study space'}</h3>
-            <p>{formatDate(booking.date)} · {new Date(booking.startTime).toISOString().slice(11, 16)}–{new Date(booking.endTime).toISOString().slice(11, 16)}</p>
+            <p>{formatDate(booking.date, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })} · {formatTime(booking.startTime)}–{formatTime(booking.endTime)}</p>
           </div>
           {booking.status === 'CONFIRMED' && <button className="outline-button" type="button" onClick={() => cancel(booking.id)} disabled={cancellingId === booking.id}><XCircle size={14} /> {cancellingId === booking.id ? 'Cancelling…' : 'Cancel'}</button>}
         </article>)}
