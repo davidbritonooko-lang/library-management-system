@@ -8,6 +8,7 @@ describe('WaitlistService', () => {
     book: { findUnique: vi.fn() },
     waitlistEntry: {
       findFirst: vi.fn(),
+      count: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
@@ -24,6 +25,7 @@ describe('WaitlistService', () => {
     service = new WaitlistService(prisma as unknown as PrismaService);
     tx.book.findUnique.mockResolvedValue({ id: 'book-1', availableCopies: 0 });
     tx.waitlistEntry.findFirst.mockResolvedValue(null);
+    tx.waitlistEntry.count.mockResolvedValue(0);
     tx.waitlistEntry.create.mockResolvedValue({ id: 'entry-1' });
     tx.waitlistEntry.findUnique.mockResolvedValue({ id: 'entry-1' });
     tx.waitlistEntry.update.mockResolvedValue({ id: 'entry-1' });
@@ -72,6 +74,7 @@ describe('WaitlistService', () => {
   });
 
   it('advances the next patron when the current ready patron cancels', async () => {
+    tx.book.findUnique.mockResolvedValue({ availableCopies: 1 });
     tx.waitlistEntry.findUnique
       .mockResolvedValueOnce({
         userId: 'user-1',
