@@ -30,6 +30,7 @@ enum BookingStatus {
 enum WaitlistStatus {
   WAITING
   READY
+  CLAIMED
   FULFILLED
   CANCELLED
 }
