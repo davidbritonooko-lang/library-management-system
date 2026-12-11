@@ -97,8 +97,9 @@ describe('BorrowRequestsService', () => {
 
   it('releases a claimed waitlist entry when its patron cancels the borrow request', async () => {
     tx.borrowRequest.updateMany.mockResolvedValue({ count: 1 });
-    tx.borrowRequest.findUnique.mockResolvedValueOnce({ userId: 'user-1' }).mockResolvedValueOnce({ bookId: 'book-1' });
-    tx.borrowRequest.findUnique.mockResolvedValueOnce({ id: 'request-1', status: BorrowStatus.CANCELLED });
+    tx.borrowRequest.findUnique
+      .mockResolvedValueOnce({ bookId: 'book-1' })
+      .mockResolvedValueOnce({ id: 'request-1', status: BorrowStatus.CANCELLED });
 
     await service.cancelMine('user-1', 'request-1');
 
