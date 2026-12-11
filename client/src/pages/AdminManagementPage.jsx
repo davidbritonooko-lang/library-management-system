@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { ArrowLeft, BookOpen, CalendarDays, Plus } from 'lucide-react';
 import {
   cancelAdminBooking, createLibrarySpace, getAdminBookings, getAdminBorrowRequests,
-  getApiError, updateAdminBorrowRequest,
+  getAdminWaitlist, getApiError, updateAdminBorrowRequest,
 } from '../services/api.js';
 
 export default function AdminManagementPage() {
@@ -11,6 +11,7 @@ export default function AdminManagementPage() {
   try { user = JSON.parse(localStorage.getItem('auth_user') || 'null'); } catch { user = null; }
   const [requests, setRequests] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [waitlist, setWaitlist] = useState([]);
   const [space, setSpace] = useState({ name: '', description: '', capacity: 1 });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
@@ -19,9 +20,10 @@ export default function AdminManagementPage() {
 
   const load = useCallback(async (signal) => {
     try {
-      const [requestRows, bookingRows] = await Promise.all([getAdminBorrowRequests(signal), getAdminBookings(signal)]);
+      const [requestRows, bookingRows, waitlistRows] = await Promise.all([getAdminBorrowRequests(signal), getAdminBookings(signal), getAdminWaitlist(signal)]);
       setRequests(Array.isArray(requestRows) ? requestRows : []);
       setBookings(Array.isArray(bookingRows) ? bookingRows : []);
+      setWaitlist(Array.isArray(waitlistRows) ? waitlistRows : []);
     } catch (err) {
       if (err.name !== 'CanceledError' && err.code !== 'ERR_CANCELED') setError(getApiError(err));
     } finally {
@@ -82,6 +84,13 @@ export default function AdminManagementPage() {
             {request.status === 'BORROWED' && new Date(request.dueDate) < new Date() && <button className="outline-button" disabled={busyId === request.id} onClick={() => changeStatus(request.id, 'OVERDUE')}>Mark overdue</button>}
             {['BORROWED', 'OVERDUE'].includes(request.status) && <button className="outline-button" disabled={busyId === request.id} onClick={() => changeStatus(request.id, 'RETURNED')}>Mark returned</button>}
           </div>
+        </article>)}</div>}
+      </section>
+      <section className="booking-card">
+        <h2><BookOpen size={19} /> High-demand book waitlist</h2>
+        {waitlist.length === 0 ? <p className="auth-description">No active waitlist entries.</p> : <div className="saved-book-list">{waitlist.map((entry, index) => <article className="saved-book" key={entry.id}>
+          <div className="saved-book-cover"><BookOpen size={22} /></div>
+          <div className="saved-book-info"><span>{entry.status} · Queue #{index + 1}</span><h3>{entry.book?.title}</h3><p>by {entry.book?.author}</p><p>Patron: {entry.user?.name || entry.user?.email}</p></div>
         </article>)}</div>}
       </section>
       <section className="booking-card">
