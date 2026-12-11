@@ -60,16 +60,9 @@ export class BorrowRequestsService {
         });
         if (existing) throw new ConflictException('You already have an active request for this book');
 
-        const request = await tx.borrowRequest.create({
+        return tx.borrowRequest.create({
           data: { userId, bookId, bookTitle: book.title, bookAuthor: book.author },
         });
-        if (firstWaitlistEntry) {
-          await tx.waitlistEntry.update({
-            where: { id: firstWaitlistEntry.id },
-            data: { status: WaitlistStatus.FULFILLED },
-          });
-        }
-        return request;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (hasPrismaCode(error, 'P2034')) {
@@ -134,6 +127,15 @@ export class BorrowRequestsService {
             data: { availableCopies: { decrement: 1 } },
           });
           if (inventory.count !== 1) throw new ConflictException('This book is currently unavailable');
+
+          await tx.waitlistEntry.updateMany({
+            where: {
+              userId: request.userId,
+              bookId: request.bookId,
+              status: WaitlistStatus.READY,
+            },
+            data: { status: WaitlistStatus.FULFILLED },
+          });
 
           const dueDate = new Date(Date.now() + LOAN_DAYS * DAY_MS);
           await tx.loan.create({
