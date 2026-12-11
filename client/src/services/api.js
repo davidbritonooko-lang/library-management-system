@@ -94,6 +94,26 @@ export async function createLibrarySpace(payload) {
   return response.data;
 }
 
+export async function createWaitlistEntry(bookId) {
+  const response = await api.post('/waitlist', { bookId });
+  return response.data;
+}
+
+export async function getMyWaitlist(signal) {
+  const response = await api.get('/waitlist/me', { signal });
+  return response.data;
+}
+
+export async function cancelWaitlistEntry(id) {
+  const response = await api.delete('/waitlist/' + encodeURIComponent(id));
+  return response.data;
+}
+
+export async function getAdminWaitlist(signal) {
+  const response = await api.get('/admin/waitlist', { signal });
+  return response.data;
+}
+
 export async function getMyLoans(signal) {
   const response = await api.get('/borrow/me', { signal });
   return response.data;

@@ -4,9 +4,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, BorrowStatus } from '../generated/prisma/client.js';
+import { Prisma, BorrowStatus, WaitlistStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calculateFine } from './fine-calculator.js';
+import { promoteAvailableWaitlistEntries } from '../waitlist/promote-available-waitlist-entries.js';
 
 const LOAN_DAYS = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,9 +25,31 @@ export class BorrowRequestsService {
       return await this.prisma.$transaction(async (tx) => {
         const book = await tx.book.findUnique({
           where: { id: bookId },
-          select: { id: true, title: true, author: true },
+          select: { id: true, title: true, author: true, availableCopies: true },
         });
         if (!book) throw new NotFoundException('Book was not found');
+
+        const firstWaitlistEntry = await tx.waitlistEntry.findFirst({
+          where: {
+            bookId,
+            status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY, WaitlistStatus.CLAIMED] },
+          },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, userId: true, status: true },
+        });
+        if (firstWaitlistEntry) {
+          if (
+            firstWaitlistEntry.userId !== userId ||
+            firstWaitlistEntry.status !== WaitlistStatus.READY
+          ) {
+            throw new ConflictException('This book is being offered to patrons on the waitlist first');
+          }
+          if (book.availableCopies < 1) {
+            throw new ConflictException('The waitlisted copy is no longer available');
+          }
+        } else if (book.availableCopies < 1) {
+          throw new ConflictException('This book is unavailable. Join the waitlist to be notified when it returns.');
+        }
 
         const existing = await tx.borrowRequest.findFirst({
           where: {
@@ -38,9 +61,16 @@ export class BorrowRequestsService {
         });
         if (existing) throw new ConflictException('You already have an active request for this book');
 
-        return tx.borrowRequest.create({
+        const borrowRequest = await tx.borrowRequest.create({
           data: { userId, bookId, bookTitle: book.title, bookAuthor: book.author },
         });
+        if (firstWaitlistEntry) {
+          await tx.waitlistEntry.update({
+            where: { id: firstWaitlistEntry.id },
+            data: { status: WaitlistStatus.CLAIMED },
+          });
+        }
+        return borrowRequest;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (hasPrismaCode(error, 'P2034')) {
@@ -74,14 +104,34 @@ export class BorrowRequestsService {
           if (request.status !== BorrowStatus.REQUESTED) {
             throw new ConflictException('Only requested borrow requests can be approved or rejected');
           }
-          return tx.borrowRequest.update({ where: { id }, data: { status } });
+          const updated = await tx.borrowRequest.update({ where: { id }, data: { status } });
+          if (status === BorrowStatus.REJECTED) {
+            await tx.waitlistEntry.updateMany({
+              where: {
+                userId: request.userId,
+                bookId: request.bookId,
+                status: WaitlistStatus.CLAIMED,
+              },
+              data: { status: WaitlistStatus.READY },
+            });
+          }
+          return updated;
         }
 
         if (status === BorrowStatus.CANCELLED) {
           if (request.status !== BorrowStatus.REQUESTED && request.status !== BorrowStatus.APPROVED) {
             throw new ConflictException('Only requested or approved requests can be cancelled');
           }
-          return tx.borrowRequest.update({ where: { id }, data: { status } });
+          const updated = await tx.borrowRequest.update({ where: { id }, data: { status } });
+          await tx.waitlistEntry.updateMany({
+            where: {
+              userId: request.userId,
+              bookId: request.bookId,
+              status: WaitlistStatus.CLAIMED,
+            },
+            data: { status: WaitlistStatus.READY },
+          });
+          return updated;
         }
 
         if (status === BorrowStatus.OVERDUE) {
@@ -106,6 +156,15 @@ export class BorrowRequestsService {
           });
           if (inventory.count !== 1) throw new ConflictException('This book is currently unavailable');
 
+          await tx.waitlistEntry.updateMany({
+            where: {
+              userId: request.userId,
+              bookId: request.bookId,
+              status: WaitlistStatus.CLAIMED,
+            },
+            data: { status: WaitlistStatus.FULFILLED },
+          });
+
           const dueDate = new Date(Date.now() + LOAN_DAYS * DAY_MS);
           await tx.loan.create({
             data: { userId: request.userId, bookId: request.bookId, borrowRequestId: id, dueAt: dueDate },
@@ -128,10 +187,17 @@ export class BorrowRequestsService {
           });
           if (changed.count !== 1) throw new ConflictException('The associated loan has already been returned');
 
-          await tx.book.update({
+          const inventory = await tx.book.update({
             where: { id: request.bookId },
             data: { availableCopies: { increment: 1 } },
+            select: { availableCopies: true },
           });
+          await promoteAvailableWaitlistEntries(
+            tx,
+            request.bookId,
+            inventory.availableCopies,
+            returnDate,
+          );
           return tx.borrowRequest.update({
             where: { id },
             data: { status, returnDate, fineAmount },
@@ -149,24 +215,37 @@ export class BorrowRequestsService {
   }
 
   async cancelMine(userId: string, id: string) {
-    const changed = await this.prisma.borrowRequest.updateMany({
-      where: {
-        id,
-        userId,
-        status: { in: [BorrowStatus.REQUESTED, BorrowStatus.APPROVED] },
-      },
-      data: { status: BorrowStatus.CANCELLED },
-    });
-    if (changed.count !== 1) {
-      const request = await this.prisma.borrowRequest.findUnique({
-        where: { id },
-        select: { userId: true },
+    return this.prisma.$transaction(async (tx) => {
+      const changed = await tx.borrowRequest.updateMany({
+        where: {
+          id,
+          userId,
+          status: { in: [BorrowStatus.REQUESTED, BorrowStatus.APPROVED] },
+        },
+        data: { status: BorrowStatus.CANCELLED },
       });
-      if (!request || request.userId !== userId) {
-        throw new NotFoundException('Borrow request was not found');
+      if (changed.count !== 1) {
+        const request = await tx.borrowRequest.findUnique({
+          where: { id },
+          select: { userId: true },
+        });
+        if (!request || request.userId !== userId) {
+          throw new NotFoundException('Borrow request was not found');
+        }
+        throw new ConflictException('This borrow request can no longer be cancelled');
       }
-      throw new ConflictException('This borrow request can no longer be cancelled');
-    }
-    return this.prisma.borrowRequest.findUnique({ where: { id } });
+
+      const request = await tx.borrowRequest.findUnique({
+        where: { id },
+        select: { bookId: true },
+      });
+      if (request) {
+        await tx.waitlistEntry.updateMany({
+          where: { userId, bookId: request.bookId, status: WaitlistStatus.CLAIMED },
+          data: { status: WaitlistStatus.READY },
+        });
+      }
+      return tx.borrowRequest.findUnique({ where: { id } });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }

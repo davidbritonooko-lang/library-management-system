@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { promoteAvailableWaitlistEntries } from '../waitlist/promote-available-waitlist-entries.js';
 import { CreateBookDto } from './dto/create-book.dto.js';
 import { FindBooksQueryDto } from './dto/find-books-query.dto.js';
 import { UpdateBookDto } from './dto/update-book.dto.js';
@@ -99,42 +100,59 @@ export class BooksService {
     if (Object.keys(dto).length === 0) {
       throw new BadRequestException('At least one book field must be provided');
     }
-    const existing = await this.findOne(id);
-
-    if (dto.genreId) {
-      const genre = await this.prisma.genre.findUnique({
-        where: { id: dto.genreId },
-        select: { id: true },
-      });
-      if (!genre) throw new NotFoundException('The selected genre was not found');
-    }
-
-    const data: Prisma.BookUncheckedUpdateInput = {};
-    if (dto.title !== undefined) data.title = dto.title;
-    if (dto.author !== undefined) data.author = dto.author;
-    if (dto.isbn !== undefined) data.isbn = dto.isbn;
-    if (dto.genreId !== undefined) data.genreId = dto.genreId;
-
-    if (dto.totalCopies !== undefined) {
-      const borrowedCopies = existing.totalCopies - existing.availableCopies;
-      const nextAvailableCopies = dto.totalCopies - borrowedCopies;
-      if (nextAvailableCopies < 0) {
-        throw new BadRequestException(
-          'totalCopies cannot be lower than the number of currently borrowed copies',
-        );
-      }
-      data.availableCopies = nextAvailableCopies;
-    }
 
     try {
-      return await this.prisma.book.update({
-        where: { id },
-        data,
-        include: { genre: true },
-      });
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.book.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundException(`Book ${id} was not found`);
+
+        if (dto.genreId) {
+          const genre = await tx.genre.findUnique({
+            where: { id: dto.genreId },
+            select: { id: true },
+          });
+          if (!genre) throw new NotFoundException('The selected genre was not found');
+        }
+
+        const data: Prisma.BookUncheckedUpdateInput = {};
+        if (dto.title !== undefined) data.title = dto.title;
+        if (dto.author !== undefined) data.author = dto.author;
+        if (dto.isbn !== undefined) data.isbn = dto.isbn;
+        if (dto.genreId !== undefined) data.genreId = dto.genreId;
+
+        if (dto.totalCopies !== undefined) {
+          const borrowedCopies = existing.totalCopies - existing.availableCopies;
+          const nextAvailableCopies = dto.totalCopies - borrowedCopies;
+          if (nextAvailableCopies < 0) {
+            throw new BadRequestException(
+              'totalCopies cannot be lower than the number of currently borrowed copies',
+            );
+          }
+          data.availableCopies = nextAvailableCopies;
+        }
+
+        const updated = await tx.book.update({
+          where: { id },
+          data,
+          include: { genre: true },
+        });
+
+        if (updated.availableCopies > existing.availableCopies) {
+          await promoteAvailableWaitlistEntries(
+            tx,
+            id,
+            updated.availableCopies,
+          );
+        }
+
+        return updated;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (hasPrismaCode(error, 'P2002')) {
         throw new ConflictException('A book with this ISBN already exists');
+      }
+      if (hasPrismaCode(error, 'P2034')) {
+        throw new ConflictException('The book changed concurrently; refresh and try again');
       }
       throw error;
     }

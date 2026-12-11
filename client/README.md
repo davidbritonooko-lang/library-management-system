@@ -38,7 +38,8 @@ The catalog consumes the API's `{ data, meta }` pagination response. Search matc
 - User-specific reading lists currently remain in the browser; the API does not expose a server-side reading-list endpoint, so they do not synchronize across devices.
 - /borrow/:id submits a BorrowRequest for librarian review; /my-requests displays request status and allows cancellation before issue.
 - /spaces/book lists available spaces, creates bookings, displays reservations, and allows cancellation.
-- Librarians can use /admin to approve/reject requests, issue books, mark overdue/returned, create spaces, and review/cancel bookings.
+- When a book has no available copies, patrons can join its FIFO queue from /borrow/:id and track queue position and READY/CLAIMED/FULFILLED states in /my-waitlist.
+- Librarians can use /admin to approve/reject requests, issue books, mark overdue/returned, create spaces, review/cancel bookings, and inspect active waitlists.
 - Borrowing is issued only from an approved request. The backend enforces the 2-active-loan limit and 20-day due date; fines are calculated server-side on return.
 - Booking conflicts are checked by the API using overlapping time ranges inside a serializable database transaction.
 

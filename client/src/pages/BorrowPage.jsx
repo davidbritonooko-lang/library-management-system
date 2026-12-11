@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, BookOpen } from 'lucide-react';
-import { createBorrowRequest, getApiError, getBook } from '../services/api.js';
+import { createBorrowRequest, createWaitlistEntry, getApiError, getBook } from '../services/api.js';
 
 export default function BorrowPage() {
   const { id } = useParams();
@@ -10,6 +10,7 @@ export default function BorrowPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [borrowRequest, setBorrowRequest] = useState(null);
+  const [waitlistEntry, setWaitlistEntry] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,6 +42,18 @@ export default function BorrowPage() {
     }
   }
 
+  async function joinWaitlist() {
+    setSubmitting(true);
+    setError('');
+    try {
+      const result = await createWaitlistEntry(id);
+      setWaitlistEntry(result);
+    } catch (requestError) {
+      setError(getApiError(requestError));
+    } finally {
+      setSubmitting(false);
+    }
+  }
   return (
     <main className="feature-page">
       <Link className="back-link" to={'/books/' + id}>
@@ -54,6 +67,12 @@ export default function BorrowPage() {
           <p className="auth-description" role="status">Loading book details…</p>
         ) : error && !book ? (
           <p className="form-error" role="alert">{error}</p>
+        ) : waitlistEntry ? (
+          <div className="form-notice" role="status">
+            <strong>You joined the waitlist.</strong>
+            <p>We’ll move you forward when a copy is returned. Track your queue position on your waitlist page.</p>
+            <Link className="text-button" to="/my-waitlist">View my waitlist</Link>
+          </div>
         ) : borrowRequest ? (
           <div className="form-notice" role="status">
             <strong>Borrow request submitted.</strong>
@@ -79,9 +98,15 @@ export default function BorrowPage() {
               <div><dt>ACTIVE LOAN LIMIT</dt><dd>2 books</dd></div>
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button className="primary-button auth-submit" type="button" onClick={submitBorrowRequest} disabled={submitting}>
-              {submitting ? 'Submitting request…' : 'Submit borrow request'}
-            </button>
+            {book.availableCopies > 0 ? (
+              <button className="primary-button auth-submit" type="button" onClick={submitBorrowRequest} disabled={submitting}>
+                {submitting ? 'Submitting request…' : 'Submit borrow request'}
+              </button>
+            ) : (
+              <button className="primary-button auth-submit" type="button" onClick={joinWaitlist} disabled={submitting}>
+                {submitting ? 'Joining waitlist…' : 'Join book waitlist'}
+              </button>
+            )}
           </>
         ) : null}
       </section>

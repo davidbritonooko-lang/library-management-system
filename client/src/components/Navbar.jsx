@@ -29,6 +29,7 @@ export default function Navbar() {
     <div className="header-actions">
       {authenticated && <Link className="header-auth" to="/my-loans">My loans</Link>}
       {authenticated && <Link className="header-auth" to="/my-requests">My requests</Link>}
+      {authenticated && <Link className="header-auth" to="/my-waitlist">Waitlist</Link>}
       {role === 'LIBRARIAN' && <Link className="header-auth" to="/admin">Admin</Link>}
       <Link className="reading-list-link" to="/reading-list" aria-label={'Reading list, ' + count + ' books'}><BookOpen size={15} /><span>Reading list</span><span className="reading-list-count">{count}</span></Link>
       {authenticated ? <button className="header-auth" type="button" onClick={logout}><LogOut size={14} /> Sign out</button> : <Link className="header-auth" to="/login">Sign in</Link>}

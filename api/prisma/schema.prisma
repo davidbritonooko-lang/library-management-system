@@ -27,15 +27,24 @@ enum BookingStatus {
   CANCELLED
 }
 
+enum WaitlistStatus {
+  WAITING
+  READY
+  CLAIMED
+  FULFILLED
+  CANCELLED
+}
+
 model User {
-  id            String          @id @default(uuid())
-  name          String
-  email         String          @unique
-  passwordHash  String
-  role          Role            @default(PATRON)
-  loans         Loan[]
+  id             String          @id @default(uuid())
+  name           String
+  email          String          @unique
+  passwordHash   String
+  role           Role            @default(PATRON)
+  loans          Loan[]
   borrowRequests BorrowRequest[]
-  bookings      Booking[]
+  bookings       Booking[]
+  waitlistEntries WaitlistEntry[]
 }
 
 model Genre {
@@ -56,6 +65,9 @@ model Book {
   genre           Genre           @relation(fields: [genreId], references: [id])
   loans           Loan[]
   borrowRequests  BorrowRequest[]
+  waitlistEntries WaitlistEntry[]
+
+  @@index([genreId])
 }
 
 model Loan {
@@ -89,10 +101,24 @@ model BorrowRequest {
   user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
   book        Book         @relation(fields: [bookId], references: [id], onDelete: Restrict)
   loan        Loan?
-
+  
   @@index([userId, status])
   @@index([bookId, status])
   @@index([requestDate])
+}
+
+model WaitlistEntry {
+  id         String         @id @default(uuid())
+  userId     String
+  bookId     String
+  status     WaitlistStatus @default(WAITING)
+  createdAt  DateTime       @default(now())
+  notifiedAt DateTime?
+  user       User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  book       Book           @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@index([bookId, status, createdAt])
+  @@index([userId, status])
 }
 
 model Space {
