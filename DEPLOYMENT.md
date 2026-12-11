@@ -12,7 +12,7 @@ The repository already has two Git-connected Vercel projects and one active Supa
 | API | `library-management-api` | NestJS on Vercel Functions, Node.js 22.x | [library-management-api-da-bri-tech.vercel.app](https://library-management-api-da-bri-tech.vercel.app) |
 | Database | `Library Management` | Supabase PostgreSQL 17 | Private database endpoint |
 
-The last READY production deployments before this release pointed to `c3865e37f7b4958be2a1ce9d333a92bac9eac134`. PR #6 was merged to `main` as `589b2ae5714657d17aa2e0874719574534e81298`, but Vercel rejected the resulting API and client production deployments because the account exceeded its free-plan daily deployment limit (more than 100 deployments; retry window reported as 24 hours). The production domains therefore still serve the previous commit.
+PR #6 was merged to `main` as `589b2ae5714657d17aa2e0874719574534e81298`. The API production deployment is READY on that commit and owns the production API alias. The client deployment was rejected with HTTP 402 because the account exceeded Vercel's free-plan daily deployment limit (more than 100 deployments; retry window reported as 24 hours); the client production domain still serves `c3865e37f7b4958be2a1ce9d333a92bac9eac134`.
 
 ### API deployment (Vercel + NestJS)
 
@@ -118,8 +118,9 @@ Use non-sensitive test accounts:
 | Production client URL | https://library-management-system-da-bri-tech.vercel.app |
 | Hosting providers | Vercel (API and client); Supabase PostgreSQL |
 | Merged release commit | `589b2ae5714657d17aa2e0874719574534e81298` |
-| Production API deployment | Blocked by Vercel free-plan daily deployment quota; still serves previous commit |
-| Production client deployment | Blocked by Vercel free-plan daily deployment quota; still serves previous commit |
+| Production API deployment | READY on `589b2ae5714657d17aa2e0874719574534e81298`; production alias assigned |
+| Production client deployment | Blocked by Vercel HTTP 402 daily deployment quota; still serves `c3865e37f7b4958be2a1ce9d333a92bac9eac134` |
 | Production database migrations | Borrow-request/booking migration reconciled; waitlist migration applied; Prisma history verified |
 | Backup | Not created or verified; user-approved waiver recorded above |
-| Production smoke tests for merged commit | Not run because the production app deployment is blocked |
+| Production smoke tests for merged commit | Not run; client is still on the previous commit and request-level validation is outstanding |
+| API build dependency audit | Build reported 11 vulnerabilities (2 low, 3 moderate, 5 high, 1 critical); package-level triage outstanding |
