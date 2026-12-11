@@ -12,7 +12,7 @@ describe('BorrowRequestsService', () => {
     borrowRequest: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     loan: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     book: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
-    waitlistEntry: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    waitlistEntry: { findFirst: vi.fn(), count: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   };
   let service: BorrowRequestsService;
 
@@ -21,6 +21,8 @@ describe('BorrowRequestsService', () => {
     service = new BorrowRequestsService(prisma as unknown as PrismaService);
     tx.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author', availableCopies: 2 });
     tx.waitlistEntry.findFirst.mockResolvedValue(null);
+    tx.waitlistEntry.count.mockResolvedValue(0);
+    tx.book.update.mockResolvedValue({ availableCopies: 1 });
     tx.waitlistEntry.update.mockResolvedValue({ id: 'waitlist-1' });
     tx.waitlistEntry.updateMany.mockResolvedValue({ count: 1 });
     tx.borrowRequest.findFirst.mockResolvedValue(null);
@@ -179,6 +181,7 @@ describe('BorrowRequestsService', () => {
       expect(tx.book.update).toHaveBeenCalledWith({
         where: { id: 'book-1' },
         data: { availableCopies: { increment: 1 } },
+        select: { availableCopies: true },
       });
       expect(tx.waitlistEntry.update).toHaveBeenCalledWith({
         where: { id: 'waitlist-next' },
