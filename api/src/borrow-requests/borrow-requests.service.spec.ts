@@ -1,4 +1,4 @@
-import { BorrowStatus } from '../generated/prisma/client.js';
+import { BorrowStatus, WaitlistStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BorrowRequestsService } from './borrow-requests.service.js';
 
@@ -12,13 +12,16 @@ describe('BorrowRequestsService', () => {
     borrowRequest: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
     loan: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     book: { findUnique: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
+    waitlistEntry: { findFirst: vi.fn(), update: vi.fn() },
   };
   let service: BorrowRequestsService;
 
   beforeEach(() => {
     vi.clearAllMocks();
     service = new BorrowRequestsService(prisma as unknown as PrismaService);
-    tx.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author' });
+    tx.book.findUnique.mockResolvedValue({ id: 'book-1', title: 'Snapshot title', author: 'Snapshot author', availableCopies: 2 });
+    tx.waitlistEntry.findFirst.mockResolvedValue(null);
+    tx.waitlistEntry.update.mockResolvedValue({ id: 'waitlist-1' });
     tx.borrowRequest.findFirst.mockResolvedValue(null);
     tx.borrowRequest.create.mockResolvedValue({ id: 'request-1', bookTitle: 'Snapshot title', bookAuthor: 'Snapshot author' });
     tx.borrowRequest.update.mockImplementation(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'request-1', ...data }));
@@ -43,6 +46,44 @@ describe('BorrowRequestsService', () => {
         bookTitle: 'Snapshot title',
         bookAuthor: 'Snapshot author',
       },
+    });
+  });
+
+  it('only allows the first ready waitlist patron to request the returned copy', async () => {
+    tx.book.findUnique.mockResolvedValue({
+      id: 'book-1',
+      title: 'Snapshot title',
+      author: 'Snapshot author',
+      availableCopies: 1,
+    });
+    tx.waitlistEntry.findFirst.mockResolvedValue({
+      id: 'waitlist-1',
+      userId: 'user-2',
+      status: WaitlistStatus.WAITING,
+    });
+
+    await expect(service.create('user-1', 'book-1')).rejects.toMatchObject({ status: 409 });
+    expect(tx.borrowRequest.create).not.toHaveBeenCalled();
+  });
+
+  it('fulfils the ready waitlist entry when its patron submits a borrow request', async () => {
+    tx.book.findUnique.mockResolvedValue({
+      id: 'book-1',
+      title: 'Snapshot title',
+      author: 'Snapshot author',
+      availableCopies: 1,
+    });
+    tx.waitlistEntry.findFirst.mockResolvedValue({
+      id: 'waitlist-1',
+      userId: 'user-1',
+      status: WaitlistStatus.READY,
+    });
+
+    await service.create('user-1', 'book-1');
+
+    expect(tx.waitlistEntry.update).toHaveBeenCalledWith({
+      where: { id: 'waitlist-1' },
+      data: { status: WaitlistStatus.FULFILLED },
     });
   });
 
