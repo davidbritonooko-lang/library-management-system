@@ -27,9 +27,10 @@ export function persistAuthSession(
   dispatchLogin = (userId) => globalThis.window.dispatchEvent(
     new CustomEvent('reading-list:login', { detail: { userId } }),
   ),
+  invalidResponseMessage = 'The server returned an invalid authentication response.',
 ) {
   if (!data?.access_token || !data?.user?.id) {
-    throw new Error('The server returned an invalid authentication response.');
+    throw new Error(invalidResponseMessage);
   }
 
   storage.setItem(AUTH_TOKEN_KEY, data.access_token);
