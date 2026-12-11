@@ -62,6 +62,19 @@ Do not put API secrets in Vercel client environment variables. Vite exposes vari
 
 Never use `prisma migrate dev` against production. Never reset the production database as a deployment shortcut. Do not edit or delete an applied migration; add a new forward migration for later schema changes.
 
+### Existing production migration-history reconciliation
+
+Read-only inspection of the connected production database found that the borrow-request and booking tables, enum values, foreign keys and indexes already exist. They were recorded in Supabase migration history as `add_borrow_requests_and_bookings`, but the matching repository migration `20261211090000_add_borrow_requests_and_bookings` is absent from Prisma's `_prisma_migrations` history.
+
+Before running `prisma migrate deploy`, preserve a backup and re-check that the live schema still matches that migration. Then, from `api/` with `DIRECT_URL` pointing to the production migration connection, reconcile Prisma's history without re-running the already-applied DDL:
+
+```bash
+npx prisma migrate resolve --applied 20261211090000_add_borrow_requests_and_bookings
+npx prisma migrate deploy
+```
+
+The first command records the already-present migration as applied; it does not execute the migration SQL. Do not run it if the schema comparison no longer matches. The second command applies the new waitlist migration. Do not use `supabase apply_migration` for the Prisma-managed waitlist migration because that would create a second, separate migration history.
+
 ## Web client deployment (Vercel)
 
 Create or configure a Vercel project with:
@@ -110,11 +123,11 @@ Record the date, release commit, API URL, client URL, database migration result 
 
 | Item | Status |
 | --- | --- |
-| Production API URL | Not recorded |
-| Production client URL | Not recorded |
-| Hosting providers | Not confirmed |
-| Production migration | Not yet verified |
-| Production smoke tests | Not yet verified |
-| Release commit | Not yet recorded |
+| Production API URL | Existing Vercel domain: https://library-management-api-da-bri-tech.vercel.app (latest verified production deployment is on main commit c3865e3) |
+| Production client URL | Existing Vercel domain: https://library-management-system-da-bri-tech.vercel.app (latest verified production deployment is on main commit c3865e3) |
+| Hosting providers | Vercel (API and client projects); Supabase PostgreSQL project is ACTIVE_HEALTHY |
+| Production migration | Existing borrow-request/booking schema is present; Prisma migration history requires reconciliation; waitlist migration not applied |
+| Production smoke tests | Not yet run against the capstone branch |
+| Release commit | Current production main commit: c3865e37f7b4958be2a1ce9d333a92bac9eac134; capstone branch is not yet released |
 
 Do not replace these values with guesses. Update this table only after the deployment and checks have been confirmed.
