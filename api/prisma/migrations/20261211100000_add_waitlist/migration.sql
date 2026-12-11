@@ -27,3 +27,5 @@ ALTER TABLE "WaitlistEntry"
   ADD CONSTRAINT "WaitlistEntry_bookId_fkey"
   FOREIGN KEY ("bookId") REFERENCES "Book"("id")
   ON DELETE RESTRICT ON UPDATE CASCADE;
+
+CREATE INDEX "Book_genreId_idx" ON "Book"("genreId");
