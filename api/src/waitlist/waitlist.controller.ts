@@ -16,6 +16,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import { Role } from '../generated/prisma/client.js';
 import { WaitlistService } from './waitlist.service.js';
+import { JoinWaitlistDto } from './dto/join-waitlist.dto.js';
 
 type AuthRequest = Request & { user: AuthenticatedUser };
 
@@ -25,7 +26,7 @@ export class WaitlistController {
   constructor(private readonly service: WaitlistService) {}
 
   @Post()
-  join(@Req() req: AuthRequest, @Body() dto: { bookId: string }) {
+  join(@Req() req: AuthRequest, @Body() dto: JoinWaitlistDto) {
     return this.service.join(req.user.userId, dto.bookId);
   }
 
