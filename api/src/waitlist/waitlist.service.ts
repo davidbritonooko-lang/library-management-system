@@ -67,9 +67,19 @@ export class WaitlistService {
         status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY] },
       },
       select: { id: true, bookId: true },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ bookId: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
-    const positions = new Map(activeQueue.map((entry, index) => [entry.id, index + 1]));
+    const positions = new Map<string, number>();
+    let currentBookId = '';
+    let currentPosition = 0;
+    for (const entry of activeQueue) {
+      if (entry.bookId !== currentBookId) {
+        currentBookId = entry.bookId;
+        currentPosition = 0;
+      }
+      currentPosition += 1;
+      positions.set(entry.id, currentPosition);
+    }
 
     return entries.map((entry) => ({
       ...entry,
@@ -89,24 +99,45 @@ export class WaitlistService {
   }
 
   async cancelMine(userId: string, id: string) {
-    const changed = await this.prisma.waitlistEntry.updateMany({
-      where: {
-        id,
-        userId,
-        status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY] },
-      },
-      data: { status: WaitlistStatus.CANCELLED },
-    });
-    if (changed.count !== 1) {
-      const entry = await this.prisma.waitlistEntry.findUnique({
-        where: { id },
-        select: { userId: true },
-      });
-      if (!entry || entry.userId !== userId) {
-        throw new NotFoundException('Waitlist entry was not found');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const entry = await tx.waitlistEntry.findUnique({
+          where: { id },
+          select: { userId: true, bookId: true, status: true },
+        });
+        if (!entry || entry.userId !== userId) {
+          throw new NotFoundException('Waitlist entry was not found');
+        }
+        if (entry.status !== WaitlistStatus.WAITING && entry.status !== WaitlistStatus.READY) {
+          throw new ConflictException('This waitlist entry can no longer be cancelled');
+        }
+
+        await tx.waitlistEntry.update({
+          where: { id },
+          data: { status: WaitlistStatus.CANCELLED },
+        });
+
+        if (entry.status === WaitlistStatus.READY) {
+          const next = await tx.waitlistEntry.findFirst({
+            where: { bookId: entry.bookId, status: WaitlistStatus.WAITING },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { id: true },
+          });
+          if (next) {
+            await tx.waitlistEntry.update({
+              where: { id: next.id },
+              data: { status: WaitlistStatus.READY, notifiedAt: new Date() },
+            });
+          }
+        }
+
+        return tx.waitlistEntry.findUnique({ where: { id }, include: { book: true } });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      if (hasPrismaCode(error, 'P2034')) {
+        throw new ConflictException('The waitlist changed concurrently; refresh and try again');
       }
-      throw new ConflictException('This waitlist entry can no longer be cancelled');
+      throw error;
     }
-    return this.prisma.waitlistEntry.findUnique({ where: { id }, include: { book: true } });
   }
 }
