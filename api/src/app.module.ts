@@ -6,6 +6,7 @@ import { GenresModule } from './genres/genres.module.js';
 import { LoansModule } from './loans/loans.module.js';
 import { BorrowRequestsModule } from './borrow-requests/borrow-requests.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
+import { WaitlistModule } from './waitlist/waitlist.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -26,6 +27,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     LoansModule,
     BorrowRequestsModule,
     BookingsModule,
+    WaitlistModule,
   ],
   controllers: [AppController],
   providers: [AppService],
