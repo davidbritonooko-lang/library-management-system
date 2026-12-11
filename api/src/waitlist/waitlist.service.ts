@@ -30,7 +30,7 @@ export class WaitlistService {
           where: {
             userId,
             bookId,
-            status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY] },
+            status: { in: [WaitlistStatus.WAITING, WaitlistStatus.READY, WaitlistStatus.CLAIMED] },
           },
           select: { id: true },
         });
