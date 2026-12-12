@@ -18,7 +18,11 @@ describe('AppController (e2e)', () => {
       imports: [AppModule],
     })
       .overrideProvider(PrismaService)
-      .useValue({ $connect: async () => undefined, $disconnect: async () => undefined })
+      .useValue({
+        $connect: async () => undefined,
+        $disconnect: async () => undefined,
+        $queryRawUnsafe: async () => [{ '?column?': 1 }],
+      })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -26,11 +30,28 @@ describe('AppController (e2e)', () => {
     jwtService = app.get(JwtService);
   });
 
-  it('/ (GET)', () => {
+  it('/ (GET) returns API information', () => {
     return request(app!.getHttpServer())
       .get('/')
       .expect(200)
-      .expect('Hello World!');
+      .expect({
+        name: 'Library Management System API',
+        status: 'running',
+        health: '/health',
+      });
+  });
+
+  it('/health (GET) confirms database connectivity', () => {
+    return request(app!.getHttpServer())
+      .get('/health')
+      .expect(200)
+      .expect((response) => {
+        expect(response.body).toMatchObject({
+          status: 'ok',
+          database: 'connected',
+        });
+        expect(response.body.timestamp).toEqual(expect.any(String));
+      });
   });
 
   describe('genre administration', () => {
