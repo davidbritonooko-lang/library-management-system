@@ -37,6 +37,15 @@ Optional librarian seeding requires all of `LIBRARIAN_NAME`, `LIBRARIAN_EMAIL` a
 
 ## Endpoint reference
 
+### Service status
+
+| Method | Route | Access |
+| --- | --- | --- |
+| GET | / | Public |
+| GET | /health | Public |
+
+The root route identifies the API and links to its health endpoint. `/health` executes a lightweight PostgreSQL query and returns HTTP 200 when the database is reachable, or HTTP 503 when the database cannot be reached.
+
 ### Catalog and genres
 
 | Method | Route | Access |
